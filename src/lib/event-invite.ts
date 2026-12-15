@@ -1,0 +1,16 @@
+export const inviteTokenPattern = /^[A-Za-z0-9_-]{32}$/;
+export function invitePath(token: string) {
+  if (!inviteTokenPattern.test(token)) throw new Error("Invalid event invitation");
+  return `/join/${token}`;
+}
+export function eventInviteToken(value: string, origin: string) {
+  try {
+    const url = new URL(value);
+    if (url.origin !== new URL(origin).origin || url.username || url.password) return null;
+    const match = url.pathname.match(/^\/join\/([A-Za-z0-9_-]{32})\/?$/);
+    return match?.[1] || null;
+  } catch { return null; }
+}
+export function safeSignInReturn(value?: string) {
+  return value && /^\/join\/[A-Za-z0-9_-]{32}$/.test(value) ? value : "/";
+}

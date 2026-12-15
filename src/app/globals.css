@@ -1,0 +1,28 @@
+@import "tailwindcss";
+@import "./legacy.css" layer(components);
+@import "./warmmap-theme.css" layer(components);
+
+@theme inline {
+  --color-background: #f8f7f4;
+  --color-foreground: #242424;
+  --color-primary: #ea580c;
+  --color-primary-hover: #c2410c;
+  --color-surface: #ffffff;
+  --color-muted: #737373;
+  --color-border: #e7e5e4;
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+:root {
+  --bg: #f8f7f4;
+  --text: #242424;
+  --muted: #737373;
+  --border: #e7e5e4;
+  --orange: #ea580c;
+  --orange-dark: #c2410c;
+  --green: #204d3a;
+  --font: var(--font-geist-sans), system-ui, sans-serif;
+  color-scheme: light;
+}
+
+::selection { background: #fed7aa; color: #7c2d12; }
