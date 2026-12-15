@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { database } from "@/lib/mongodb";
-import { contactIdentity, type NetworkEvent, type SavedContact, type SaveContactInput } from "@/lib/network";
+import { contactIdentity, meetingContext, type NetworkEvent, type SavedContact, type SaveContactInput } from "@/lib/network";
 import { collections } from "@/config/collections";
 type ContactDocument = SavedContact & { ownerId: string; fingerprint: string };
 type EventDocument = Omit<NetworkEvent, "role" | "shareToken"> & { ownerId: string; inviteToken?: string };
@@ -32,15 +32,16 @@ export async function setActiveEvent(ownerId: string, eventId: string) {
   return true;
 }
 export async function saveToNetwork(ownerId: string, input: SaveContactInput) {
-  const { contacts } = await networkCollections();
+  const { contacts, events } = await networkCollections();
   if (input.meeting.eventId && !await canAccessEvent(ownerId, input.meeting.eventId)) return null;
+  const context = meetingContext(input.meeting.eventId ? await events.findOne({ id: input.meeting.eventId }) : null);
   await contacts.createIndex({ ownerId: 1, fingerprint: 1 }, { unique: true });
   const fingerprint = createHash("sha256").update(contactIdentity(input.details, input.sourceSlug)).digest("hex");
   const identity = { ownerId, $or: [{ fingerprint }, ...(input.sourceSlug ? [{ sourceSlug: input.sourceSlug }] : [])] };
   const match = { ...identity, ...(input.scanId ? { "meetings.id": { $ne: input.scanId } } : {}) };
   const meetingId = input.scanId || randomUUID();
   const now = new Date().toISOString();
-  const update = { $set: { details: input.details, updatedAt: now, ...(input.sourceSlug ? { sourceSlug: input.sourceSlug } : {}) }, $setOnInsert: { id: randomUUID(), ownerId, fingerprint, createdAt: now, ...(!input.sourceSlug ? { sourceSlug: "" } : {}) }, $push: { meetings: { ...input.meeting, id: meetingId, createdAt: now } } };
+  const update = { $set: { details: input.details, updatedAt: now, ...(input.sourceSlug ? { sourceSlug: input.sourceSlug } : {}) }, $setOnInsert: { id: randomUUID(), ownerId, fingerprint, createdAt: now, ...(!input.sourceSlug ? { sourceSlug: "" } : {}) }, $push: { meetings: { ...input.meeting, ...context, id: meetingId, createdAt: now } } };
   try { await contacts.updateOne(match, update, { upsert: true }); }
   catch (error) { if ((error as { code?: number }).code !== 11000) throw error; await contacts.updateOne(match, update); }
   const contact = await contacts.findOne(identity, { projection: { id: 1 } });

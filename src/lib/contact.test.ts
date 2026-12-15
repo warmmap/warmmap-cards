@@ -4,9 +4,9 @@ import { demoProfile, profileSchema, toVCard } from "./contact";
 import { parseQrPayload } from "./scan";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
-import { qrPayload } from "./qr";
+import { qrPayload, unwrapContactQr } from "./qr";
 import { eventInviteToken, invitePath, safeSignInReturn } from "./event-invite";
-import { activeNetworkEvent, contactFromPayload, contactIdentity, eventInputSchema, meetingInputSchema, saveContactSchema } from "./network";
+import { activeNetworkEvent, meetingContext, meetingEventName, contactFromPayload, contactIdentity, eventInputSchema, meetingInputSchema, saveContactSchema } from "./network";
 test("rejects unsafe URLs and malformed email", () => {
   assert.equal(profileSchema.safeParse({ ...demoProfile, website: "javascript:alert(1)" }).success, false);
   assert.equal(profileSchema.safeParse({ ...demoProfile, email: "not-an-email" }).success, false);
@@ -75,13 +75,13 @@ test("untrusted scanned websites become editable links, never server fetch targe
   const details2 = contactFromPayload("BEGIN:VCARD\nVERSION:3.0\nFN:Pat\nURL:javascript:alert(1)\nEMAIL:invalid\nEND:VCARD");
   assert.equal(details2.website, ""); assert.equal(details2.email, "");
 });
-test("private QR codes contain contacts; published QR codes contain profile links", () => {
-  assert.equal(qrPayload(demoProfile, "https://cards.example.com"), toVCard(demoProfile));
+test("all generated QRs open the app; private snapshots round-trip without publishing", () => {
+  assert.equal(unwrapContactQr(qrPayload(demoProfile, "https://cards.example.com"), "https://cards.example.com"), toVCard(demoProfile));
   const live = { ...demoProfile, published: true, slug: "0a499ef6-a318-4096-b678-2805bd652431" };
   assert.equal(qrPayload(live, "https://cards.example.com"), `https://cards.example.com/p/${live.slug}`);
-  assert.equal(qrPayload(live, "https://cards.example.com", true), toVCard(live));
+  assert.equal(unwrapContactQr(qrPayload(live, "https://cards.example.com", true), "https://cards.example.com"), toVCard(live));
   const unsaved = { ...live, slug: "" };
-  assert.equal(qrPayload(unsaved, "https://cards.example.com"), toVCard(unsaved));
+  assert.equal(unwrapContactQr(qrPayload(unsaved, "https://cards.example.com"), "https://cards.example.com"), toVCard(unsaved));
 });
 test("active event resolves only to an event present in the account", () => {
   const event = { id: "0a499ef6-a318-4096-b678-2805bd652431", name: "Meetup", date: "2026-12-15", location: "", notes: "", createdAt: "2026-12-15T00:00:00Z" };
@@ -99,4 +99,23 @@ test("event invitations use exact app origins and preserve safe sign-in return p
   assert.equal(safeSignInReturn(path), path);
   for (const value of ["https://attacker.test", "//attacker.test", "/\\attacker.test", "/join/short", "/join/" + token + "/../../signin"]) assert.equal(safeSignInReturn(value), "/");
   assert.throws(() => invitePath("invalid"));
+});
+
+test("contact snapshot links preserve Unicode and reject malformed or foreign payloads", () => {
+  const profile = { ...demoProfile, name: "आदित्य ☀", bio: "Hello, नमस्ते" };
+  const origin = "https://cards.example.com";
+  const link = qrPayload(profile, origin);
+  assert.equal(new URL(link).pathname, "/collect");
+  assert.equal(contactFromPayload(unwrapContactQr(link, origin)).name, profile.name);
+  assert.equal(unwrapContactQr(link, "https://other.example"), link);
+  for (const value of ["/collect", "/collect#card=bad", "/collect#card=!!!"]) assert.throws(() => unwrapContactQr(new URL(value, origin).href, origin));
+});
+test("meeting context stores only public event details and labels unassigned meetings Unknown", () => {
+  const event = { id: crypto.randomUUID(), name: "Meetup", date: "2026-12-15", location: "Pune", notes: "private organizer notes", createdAt: "today" };
+  const context = meetingContext(event);
+  assert.deepEqual(context.event, { id: event.id, name: event.name, date: event.date, location: event.location });
+  assert.equal(meetingContext(null).eventLabel, "Unknown");
+  const meeting = { id: crypto.randomUUID(), createdAt: "today", eventId: event.id, metOn: event.date, notes: "Private conversation", ...context };
+  assert.equal(meetingEventName(meeting, []), "Meetup");
+  assert.equal(meetingEventName({ ...meeting, eventId: "", ...meetingContext(null) }, []), "Unknown");
 });

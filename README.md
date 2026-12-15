@@ -1,18 +1,18 @@
 # Warmmap Cards
 
-A focused digital business card app built with Next.js App Router, TypeScript, Google OAuth (Auth.js), and MongoDB. Create a profile, choose a theme, publish a public card, and share a QR code. Visitors can save a standards-based vCard without an account.
+A focused digital business card app built with Next.js App Router, TypeScript, Google OAuth (Auth.js), and MongoDB. Create a profile, choose a theme, publish a public card, and share a QR code. Contacts are saved inside each person’s WarmMap Cards account, with event context and private notes. All features, including event creation and sharing, are free.
 
 The interface follows the WarmMap Dine / Sales family: a rounded W mark, Geist typography, stone surfaces, and orange actions. Tailwind CSS v4 runs through PostCSS. `src/app/globals.css` defines the shared theme, `warmmap-theme.css` applies the product styles with Tailwind, and `legacy.css` retains the existing responsive card and form geometry in the components layer. `src/components/brand.tsx` provides the reusable Tailwind wordmark and mark for the dashboard, sign-in, and public cards. Geist is bundled locally through the `geist` package.
 
-Use **Scan QR** in the top bar to scan with your camera or upload a PNG, JPG, or WebP QR image. Scanning happens on-device using [jsQR](https://github.com/cozmo/jsQR). Camera access requires HTTPS or localhost and starts only after pressing **Start camera**. It stops when a code is detected or the scanner closes. Review the contact, choose or create an event, add a meeting date and private notes, then **Save to my account**. Without sign-in, **Save on this device** uses a separate demo store.
+Use **Scan QR** in the top bar to scan with your camera or upload a PNG, JPG, or WebP QR image. Scanning happens on-device using [jsQR](https://github.com/cozmo/jsQR). Camera access requires HTTPS or localhost and starts only after pressing **Start camera**. It stops when a code is detected or the scanner closes. Signed-in contact scans save automatically under the active event or **Unknown** when none is selected. Add private notes afterward. Ordinary website QRs require review before saving. Without sign-in, **Save on this device** uses a separate demo store.
 
-**Download QR** works for private and published cards. Private cards export a contact vCard QR directly; the profile stays private, but anyone you give the QR to can read those contact details, and downloaded copies cannot be revoked. Published cards export their stable public profile URL. Saved account cards download an 800px PNG from the authenticated `/api/profile/qr` endpoint; demo and unsaved cards generate the PNG locally. Private meeting notes are never included.
+**Download QR** works for private and published cards. Private cards export an app link to `/collect` with a contact snapshot in its URL fragment. The fragment is decoded in the browser and is not sent on page requests. The profile remains unpublished, but anyone with the full QR link can read the shared snapshot. Published cards export their stable public profile URL. Saved account cards download an 800px PNG from the authenticated `/api/profile/qr` endpoint; demo and unsaved cards generate the PNG locally. Private meeting notes are never included.
 
-**My contacts** supports searching names, companies, events, and notes, and filtering by event. Open a contact for meeting history and editable notes/date/event. Re-scanning a matching email or the same Warmmap profile adds a meeting to the existing person. **Events** groups contacts and conversations by occasion. Public cards also offer **Save to Warmmap contacts**, so scanning with the phone’s own camera can lead into the same flow. Downloading a vCard remains available separately.
+**My contacts** supports searching names, companies, events, and notes, and filtering by event. Open a contact for meeting history and editable notes/date/event. Re-scanning a matching email or the same Warmmap profile adds a meeting to the existing person. **Events** groups contacts and conversations by occasion. Public cards also offer **Save to Warmmap contacts**, so scanning with the phone’s own camera can lead into the same flow. Contact downloads to a phone have been removed; the legacy download endpoint returns HTTP 410. A warm introduction draft uses your latest meeting notes and can be edited and copied. Nothing is sent automatically.
 
 ## Scanning at an event
 
-Create an event in **Events**, then press **Join event**. An event-mode banner shows which event is active. Contact vCards and published WarmMap profile QRs scanned inside the app are saved automatically to that event, with today’s meeting date. Add private notes on the scan result afterward. Ordinary website QRs still require review and manual saving. Public-card pages preselect the active event but keep manual saving, so simply opening a page never adds a contact.
+Create an event in **Events**, then press **Join event**. An event-mode banner shows which event is active. WarmMap Cards QR links and imported contact vCards scanned inside the app are saved automatically to that event, with today’s meeting date. Add private notes on the scan result afterward. Ordinary website QRs still require review and manual saving. Public-card pages preselect the active event but keep manual saving, so simply opening a page never adds a contact.
 
 The active event persists per account in MongoDB (or in local storage for the demo), including across reloads and navigation. Use **Switch event** or **Leave event** in the banner when moving on. Each scan keeps the event it started with; switching does not move old meetings. Saving retries use a scan UUID to avoid duplicate meetings. This is a private attendance context for your contacts; joining does not publish an attendee list or share notes with other people.
 
@@ -22,7 +22,7 @@ You can try this flow at `/demo` while remaining signed in. Demo events and cont
 
 On an account event, choose **Share event** to create its stable invitation link and downloadable event QR. Only the organizer can create the invitation. Anyone with that link can preview the event name, date, and location; organizer notes, contacts, and attendee information are excluded. The event QR works both in the in-app scanner and with a phone’s ordinary camera.
 
-Invitees sign in with Google and return to the same invitation, then press **Join event & start scanning**. Joining creates an idempotent membership to the same event ID and activates it in that attendee’s account. Contacts scanned there are stored with the shared event ID but owned by the scanning account. Event counts show each person’s own saved contacts and meetings. Organizers cannot read attendees’ contacts or meeting notes, and attendees cannot read organizer notes or other attendees’ contacts. Leaving event mode stops auto-save without removing the event’s history.
+Invitees sign in with Google and return to the same invitation, then press **Join event & start scanning**. Joining creates an idempotent membership to the same event ID and activates it in that attendee’s account. Contacts scanned there are stored with the shared event ID but owned by the scanning account. Event counts show each person’s own saved contacts and meetings. Organizers cannot read attendees’ contacts or meeting notes, and attendees cannot read organizer notes or other attendees’ contacts. Leaving event mode sends subsequent scans to Unknown without removing the event’s history.
 
 Use an accessible HTTPS deployment and set `AUTH_URL` to that deployment before distributing invitations to other people. A `127.0.0.1` or `localhost` link only opens the app on the same computer. Existing private events remain private until their organizer creates a share link. Demo events cannot create real invitations.
 
@@ -37,7 +37,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open http://127.0.0.1:3000. Without credentials, the app offers a **local demo**: edits persist in browser storage, and its QR contains a vCard directly. Demo data is not published or stored in MongoDB. Signing in starts your own profile rather than publishing the sample data.
+Open http://127.0.0.1:3000. Without credentials, the app offers a **local demo**: edits persist in browser storage, and its QR opens a contact snapshot inside WarmMap Cards. Demo data is not published or stored in MongoDB. Signing in starts your own profile rather than publishing the sample data.
 
 ## Enable Google sign-in and persistence
 
@@ -63,7 +63,7 @@ src/
     api/auth/           # Google OAuth endpoints
     api/profile/        # Authenticated profile GET / PUT
     api/network/        # Private contacts, events, meetings, and safe QR resolution
-    api/contacts/[slug] # Public vCard download
+    collect/            # Browser-decoded shared contact snapshots
     p/[slug]/           # Public profile page
   components/           # Dashboard, editor, QR tools, reusable contact card
   lib/                  # MongoDB connection, validation, vCard serialization
@@ -73,11 +73,11 @@ src/
 
 ## Data and privacy
 
-One profile per Google account. The Google subject identifier is the MongoDB document key, so one account cannot edit another account’s profile. Public slugs are random UUIDs with a unique database index. Auth sessions use signed/encrypted JWT cookies; Google tokens are not stored in profile documents. Public pages and vCard downloads require the published flag, and the public query returns only the validated contact fields and slug. Public pages request search-engine no-indexing; this is not access control. Anyone with a published link can read the contact details.
+One profile per Google account. The Google subject identifier is the MongoDB document key, so one account cannot edit another account’s profile. Public slugs are random UUIDs with a unique database index. Auth sessions use signed/encrypted JWT cookies; Google tokens are not stored in profile documents. Public profile pages require the published flag, and the public query returns only the validated contact fields and slug. Public pages request search-engine no-indexing; this is not access control. Anyone with a published link can read the contact details.
 
-Unpublishing disables the public card and future vCard downloads. It cannot revoke contact files somebody has already downloaded. Only share details you intend to make public. Changes update the existing public URL. The demo never creates a public URL.
+Unpublishing disables the public profile link. It cannot revoke contact snapshots already shared or saved in another person’s account. Only share details you intend to make public. Changes update the existing public URL. The demo never creates a public URL.
 
-Saved contacts, events, and meeting notes are separate from public profiles. Every read and write is scoped to the signed-in account, and event references are checked against the same account. Scanned websites are never fetched by the server: only public Warmmap profiles on the current app origin are resolved. A saved contact is a snapshot and remains in the saving account after the original card is unpublished. Demo contacts stay on the current browser origin and are not automatically copied to a Google account. When signing in from a scanned card, the pending QR is kept in session storage on that origin so it can be reviewed after sign-in.
+Saved contacts, events, and meeting notes are separate from public profiles. Every contact read and write is scoped to the signed-in account, and event references require ownership or membership. Each new meeting stores a snapshot of the event name, date, and location; unassigned meetings explicitly store Unknown. Organizer notes are excluded from these snapshots. Scanned websites are never fetched by the server: only public Warmmap profiles on the current app origin are resolved. A saved contact is a snapshot and remains in the saving account after the original card is unpublished. Demo contacts stay on the current browser origin and are not automatically copied to a Google account. When signing in from a scanned card, the pending QR is kept in session storage on that origin so it can be reviewed after sign-in.
 
 MongoDB collections are `warmmap_card_profiles`, `warmmap_card_contacts`, and `warmmap_card_events`. They intentionally do not share collections or indexes with the larger Warmmap Network app, even when both use the same MongoDB database.
 

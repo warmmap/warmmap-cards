@@ -8,7 +8,13 @@ export const eventInputSchema = z.object({ name: z.string().trim().min(1, "Add a
 export type NetworkEvent = z.infer<typeof eventInputSchema> & { id: string; createdAt: string; role?: "organizer" | "member"; shareToken?: string };
 export type PublicEvent = Pick<NetworkEvent, "id" | "name" | "date" | "location">;
 export const meetingInputSchema = z.object({ eventId: z.union([z.uuid(), z.literal("")]), metOn: z.iso.date(), notes: z.string().trim().max(2000) });
-export type Meeting = z.infer<typeof meetingInputSchema> & { id: string; createdAt: string };
+export type Meeting = z.infer<typeof meetingInputSchema> & { id: string; createdAt: string; event?: PublicEvent | null; eventLabel?: string };
+export function meetingContext(event?: PublicEvent | null) {
+  return { event: event ? { id: event.id, name: event.name, date: event.date, location: event.location } : null, eventLabel: event?.name || "Unknown" };
+}
+export function meetingEventName(meeting: Meeting | undefined, events: NetworkEvent[]) {
+  return meeting?.event?.name || events.find(event => event.id === meeting?.eventId)?.name || meeting?.eventLabel || "Unknown";
+}
 export const saveContactSchema = z.object({ details: contactDetailsSchema, sourceSlug: z.union([z.uuid(), z.literal("")]).default(""), meeting: meetingInputSchema, scanId: z.uuid().optional() });
 export type SaveContactInput = z.infer<typeof saveContactSchema>;
 export type SavedContact = { id: string; details: ContactDetails; sourceSlug: string; meetings: Meeting[]; createdAt: string; updatedAt: string };

@@ -1,3 +1,4 @@
+import { unwrapContactQr } from "@/lib/qr";
 import { z } from "zod";
 import { ApiError, apiFailure, checkOrigin, readJson } from "@/lib/api";
 import { contactFromPayload, contactDetailsSchema } from "@/lib/network";
@@ -9,7 +10,7 @@ export async function POST(request: Request) {
     checkOrigin(request);
     const parsed = z.object({ payload: z.string().max(16000) }).safeParse(await readJson(request));
     if (!parsed.success) throw new ApiError("Invalid QR content");
-    let scan; try { scan = parseQrPayload(parsed.data.payload); } catch (error) { throw new ApiError((error as Error).message); }
+    let scan; let payload; try { payload = unwrapContactQr(parsed.data.payload, new URL(process.env.AUTH_URL || request.url).origin); scan = parseQrPayload(payload); } catch (error) { throw new ApiError((error as Error).message); }
     if (scan.type === "url") {
       const url = new URL(scan.url);
       const current = new URL(process.env.AUTH_URL || request.url);
@@ -22,6 +23,6 @@ export async function POST(request: Request) {
       }
       // Never request arbitrary scanned URLs from the server.
     }
-    return Response.json({ details: contactFromPayload(parsed.data.payload), sourceSlug: "" });
+    return Response.json({ details: contactFromPayload(payload!), sourceSlug: "" });
   } catch (error) { return apiFailure(error); }
 }

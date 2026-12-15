@@ -5,7 +5,7 @@ import { contactFromPayload, matchesContact, localDate, saveContactSchema, type 
 import { MeetingFields } from "./meeting-fields";
 import { useNetwork } from "./network-provider";
 
-export function SaveConnection({ payload, initialSourceSlug = "", autoSaveInEvent = false }: { payload: string; initialSourceSlug?: string; autoSaveInEvent?: boolean }) {
+export function SaveConnection({ payload, initialSourceSlug = "", autoSaveScan = false }: { payload: string; initialSourceSlug?: string; autoSaveScan?: boolean }) {
   const network = useNetwork();
   const [details, setDetails] = useState<ContactDetails>(() => contactFromPayload(payload));
   const [sourceSlug, setSourceSlug] = useState(initialSourceSlug);
@@ -43,7 +43,7 @@ export function SaveConnection({ payload, initialSourceSlug = "", autoSaveInEven
     sessionStorage.removeItem("warmmap-pending-scan"); setReceipt(saved);
   }
   useEffect(() => {
-    if (!autoSaveInEvent || !eventContext || network.loading || network.error || autoStarted.current) return;
+    if (!autoSaveScan || network.demo || eventContext === undefined || network.loading || network.error || autoStarted.current) return;
     autoStarted.current = true; setBusy(true); setError("");
     void (async () => {
       try {
@@ -52,12 +52,12 @@ export function SaveConnection({ payload, initialSourceSlug = "", autoSaveInEven
         if (/^https?:/i.test(payload.trim()) && !contact.sourceSlug) {
           setError("This is a website link. Review the details and save it manually if you want it in your contacts."); return;
         }
-        const target = { ...meeting, eventId: eventContext.id }; setMeeting(target);
+        const target = { ...meeting, eventId: eventContext?.id || "" }; setMeeting(target);
         await persist(contact, target);
       } catch (err) { setError(err instanceof Error ? err.message : "Couldn’t save this scan. Try saving again below."); }
       finally { setBusy(false); }
     })();
-  }, [autoSaveInEvent, eventContext, network.loading, network.error]);
+  }, [autoSaveScan, eventContext, network.loading, network.error]);
 
   async function resolve() { setBusy(true); setError(""); try { await resolveDetails(); } catch (err) { setError((err as Error).message); } finally { setBusy(false); } }
   async function save(event: React.FormEvent) {
@@ -73,8 +73,8 @@ export function SaveConnection({ payload, initialSourceSlug = "", autoSaveInEven
     catch (err) { setError((err as Error).message); } finally { setBusy(false); }
   }
   const savedEvent = network.events.find(event => event.id === meeting.eventId);
-  if (receipt) return <div className="saved-connection"><div role="status"><Check size={23} /><h3>{savedExisting ? "Meeting saved" : "Contact saved"}{savedEvent ? ` to ${savedEvent.name}` : ""}</h3><p>{network.demo ? "Saved on this device in your demo contacts." : "Saved to your account."} {savedEvent ? "This person is now included in the event’s contacts." : "Find them in Contacts with your meeting history."}</p></div><form className="mt-4" onSubmit={saveNotes}><label className="flex flex-col gap-2 text-xs font-medium text-stone-700">Private notes<textarea className="rounded-xl border border-stone-200 bg-white p-3 text-xs leading-relaxed text-stone-800" rows={3} maxLength={2000} placeholder="What did you talk about? Anything to follow up on?" value={meeting.notes} onChange={e => { setMeeting({ ...meeting, notes: e.target.value }); setNotesSaved(false); }} /></label><button className="outline mt-3" disabled={busy}>{busy ? "Saving…" : "Save notes"}</button>{notesSaved && <span className="ml-3 text-xs text-emerald-700" role="status">Notes saved</span>}</form>{error && <p className="inline-error" role="alert">{error}</p>}<a className="text-button mt-4 inline-flex" href={network.demo ? "/demo?view=contacts" : "/?view=contacts"}>View my contacts →</a></div>;
-  if (busy && autoSaveInEvent && eventContext) return <div className="mt-5 flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800" role="status"><LoaderCircle size={18} className="spin" /><span>Saving contact to <strong>{eventContext.name}</strong>…</span></div>;
+  if (receipt) return <div className="saved-connection"><div role="status"><Check size={23} /><h3>{savedExisting ? "Meeting saved" : "Contact saved"}{` under ${savedEvent?.name || "Unknown"}`}</h3><p>{network.demo ? "Saved on this device in your demo contacts." : "Saved to your account."} {savedEvent ? "This person is now included in the event’s contacts." : "Find them under Unknown with your meeting history."}</p></div><form className="mt-4" onSubmit={saveNotes}><label className="flex flex-col gap-2 text-xs font-medium text-stone-700">Private notes<textarea className="rounded-xl border border-stone-200 bg-white p-3 text-xs leading-relaxed text-stone-800" rows={3} maxLength={2000} placeholder="What did you discuss? Shared interests, how you could help each other, and a reason to reconnect." value={meeting.notes} onChange={e => { setMeeting({ ...meeting, notes: e.target.value }); setNotesSaved(false); }} /></label><button className="outline mt-3" disabled={busy}>{busy ? "Saving…" : "Save notes"}</button>{notesSaved && <span className="ml-3 text-xs text-emerald-700" role="status">Notes saved</span>}</form>{error && <p className="inline-error" role="alert">{error}</p>}<a className="text-button mt-4 inline-flex" href={network.demo ? "/demo?view=contacts" : "/?view=contacts"}>View my contacts →</a></div>;
+  if (busy && autoSaveScan) return <div className="mt-5 flex items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 text-sm text-orange-800" role="status"><LoaderCircle size={18} className="spin" /><span>Saving contact to <strong>{eventContext?.name || "Unknown"}</strong>…</span></div>;
   if (!resolved) return <div className="resolve-connection"><p>Load this card’s details to save the person to your contacts. Other website links can be saved as a contact after you add a name.</p><button className="primary" disabled={busy} onClick={resolve}>{busy ? <LoaderCircle className="spin" size={15} /> : <UserPlus size={16} />}Load contact details</button>{error && <p className="inline-error" role="alert">{error}</p>}</div>;
   return <form className="save-connection" onSubmit={save}><h3>{existing ? "You’ve met before — add this meeting" : "Save this contact"}</h3>{eventContext && <p className="rounded-lg bg-orange-50 p-3 text-xs text-orange-800">Event: <strong>{eventContext.name}</strong>. This scan belongs to this event.</p>}<p>{network.demo ? "Try saving on this device, or sign in to keep contacts in your account." : "Choose an event and add private notes before saving."}</p>{network.demo && <a className="text-button signin-save" href="/signin" onClick={() => sessionStorage.setItem("warmmap-pending-scan", payload)}>Sign in with Google to save to my account ↗</a>}<div className="connection-details">{([['name', 'Name'], ['email', 'Email'], ['phone', 'Phone'], ['company', 'Company'], ['title', 'Job title']] as const).map(([key, label]) => <label key={key}>{label}<input required={key === "name"} type={key === "email" ? "email" : "text"} maxLength={key === "name" ? 80 : key === "phone" ? 30 : key === "email" ? 254 : 100} value={details[key]} onChange={e => setDetails({ ...details, [key]: e.target.value })} /></label>)}</div><MeetingFields value={meeting} onChange={setMeeting} disabled={busy} />{error && <p className="inline-error" role="alert">{error}</p>}<button className="primary full-width" disabled={busy || network.loading || Boolean(network.error) || eventContext === undefined}>{busy ? <LoaderCircle className="spin" size={16} /> : <UserPlus size={16} />}{busy ? "Saving…" : network.demo ? "Save on this device" : existing ? "Save another meeting" : "Save to my account"}</button>{network.error && <p className="inline-error" role="alert">{network.error}<button type="button" onClick={network.refresh}>Retry loading contacts</button></p>}</form>;
 }

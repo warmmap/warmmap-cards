@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
-import { activeNetworkEvent, matchesContact, type NetworkData, type NetworkEvent, type SaveContactInput, type SaveReceipt, type Meeting } from "@/lib/network";
+import { activeNetworkEvent, matchesContact, meetingContext, type NetworkData, type NetworkEvent, type SaveContactInput, type SaveReceipt, type Meeting } from "@/lib/network";
 
 type NetworkContext = NetworkData & { activeEvent: NetworkEvent | null; joinEvent: (eventId: string) => Promise<void>; demo: boolean; loading: boolean; error: string; refresh: () => Promise<void>; saveContact: (input: SaveContactInput) => Promise<SaveReceipt>; createEvent: (input: Omit<NetworkEvent, "id" | "createdAt">) => Promise<NetworkEvent>; editMeeting: (contactId: string, meetingId: string, input: Omit<Meeting, "id" | "createdAt">) => Promise<void> };
 const Context = createContext<NetworkContext | null>(null);
@@ -30,7 +30,7 @@ export function NetworkProvider({ signedIn, children }: { signedIn: boolean; chi
     if (!demo) { const receipt: SaveReceipt = await api("/api/network/contacts", input); await refresh(); return receipt; }
     const now = new Date().toISOString();
     const existing = data.contacts.find(c => matchesContact(c, input.details, input.sourceSlug));
-    const meeting = { ...input.meeting, id: input.scanId || crypto.randomUUID(), createdAt: now };
+    const meeting = { ...input.meeting, ...meetingContext(data.events.find(event => event.id === input.meeting.eventId)), id: input.scanId || crypto.randomUUID(), createdAt: now };
     if (existing?.meetings.some(saved => saved.id === meeting.id)) return { contactId: existing.id, meetingId: meeting.id };
     const contact = { id: existing?.id || crypto.randomUUID(), details: input.details, sourceSlug: input.sourceSlug || existing?.sourceSlug || "", meetings: [...(existing?.meetings || []), meeting], createdAt: existing?.createdAt || now, updatedAt: now };
     persist({ ...data, contacts: [contact, ...data.contacts.filter(c => c.id !== contact.id)] });
@@ -44,7 +44,7 @@ export function NetworkProvider({ signedIn, children }: { signedIn: boolean; chi
   }
   async function editMeeting(contactId: string, meetingId: string, input: Omit<Meeting, "id" | "createdAt">) {
     if (!demo) { await api(`/api/network/contacts/${contactId}/meetings/${meetingId}`, input, "PATCH"); await refresh(); return; }
-    persist({ ...data, contacts: data.contacts.map(c => c.id === contactId ? { ...c, updatedAt: new Date().toISOString(), meetings: c.meetings.map(m => m.id === meetingId ? { ...m, ...input } : m) } : c) });
+    persist({ ...data, contacts: data.contacts.map(c => c.id === contactId ? { ...c, updatedAt: new Date().toISOString(), meetings: c.meetings.map(m => m.id === meetingId ? { ...m, ...input, ...meetingContext(data.events.find(event => event.id === input.eventId)) } : m) } : c) });
   }
   return <Context.Provider value={{ ...data, activeEvent: activeNetworkEvent(data), joinEvent, demo, loading, error, refresh, saveContact, createEvent, editMeeting }}>{children}</Context.Provider>;
 }

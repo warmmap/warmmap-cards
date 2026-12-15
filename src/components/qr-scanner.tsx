@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowDownToLine, Camera, Check, ExternalLink, LoaderCircle, ScanLine, Upload, X } from "lucide-react";
+import { Camera, Check, ExternalLink, LoaderCircle, ScanLine, Upload, X } from "lucide-react";
 import { parseQrPayload, type ScanResult } from "@/lib/scan";
 import { SaveConnection } from "./save-connection";
 import { useNetwork } from "./network-provider";
 import { eventInviteToken } from "@/lib/event-invite";
+import { unwrapContactQr } from "@/lib/qr";
 import { EventJoin } from "./event-join";
 
 export function QrScanner({ resumePending = false }: { resumePending?: boolean }) {
@@ -47,7 +48,7 @@ function ScannerDialog({ onClose, initialPayload }: { onClose: () => void; initi
 
   function accept(data: string) {
     stopCamera(); setCamera(false); setBusy(false);
-    try { const parsed = parseQrPayload(data); setInviteToken(parsed.type === "url" ? eventInviteToken(parsed.url, window.location.origin) : null); setResult(parsed); setPayload(data); setError(""); } catch (err) { setError((err as Error).message); }
+    try { data = unwrapContactQr(data, window.location.origin); const parsed = parseQrPayload(data); setInviteToken(parsed.type === "url" ? eventInviteToken(parsed.url, window.location.origin) : null); setResult(parsed); setPayload(data); setError(""); } catch (err) { setError((err as Error).message); }
   }
 
   async function startCamera() {
@@ -117,26 +118,20 @@ function ScannerDialog({ onClose, initialPayload }: { onClose: () => void; initi
     finally { bitmap?.close(); }
   }
 
-  function saveContact() {
-    if (result?.type !== "vcard") return;
-    const url = URL.createObjectURL(new Blob([result.content], { type: "text/vcard;charset=utf-8" }));
-    const anchor = document.createElement("a"); anchor.href = url; anchor.download = "warmmap-scanned-contact.vcf"; anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
 
   return <dialog ref={dialog} className="scanner-dialog" onCancel={onClose} onClick={event => { if (event.target === dialog.current) { const bounds = dialog.current.getBoundingClientRect(); if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose(); } }} aria-labelledby="scanner-title">
     <div className="scanner-heading"><span className="small-icon"><ScanLine size={24} /></span><button className="icon-button" aria-label="Close QR scanner" onClick={onClose}><X size={20} /></button></div>
     <p className="eyebrow">SCAN A CONTACT CARD</p><h2 id="scanner-title">Scan a QR code</h2><p className="scanner-intro">Point your camera at someone’s card, or choose a QR image from your device.</p>
-    {activeEvent && <p className="mt-3 rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900">Auto-saving contact scans to <strong>{activeEvent.name}</strong>. You can add notes after scanning.</p>}
+    {<p className="mt-3 rounded-xl border border-orange-200 bg-orange-50 p-3 text-xs leading-relaxed text-orange-900">{demo ? "Demo scans can be saved on this device. Sign in to save to your account." : <>Auto-saving contact scans to <strong>{activeEvent?.name || "Unknown"}</strong>. You can add notes after scanning.</>}</p>}
     <div className={`scanner-view ${camera ? "camera-active" : ""}`}>
       <video ref={video} muted playsInline aria-label="QR scanner camera preview" />
       {!camera && <div className="scanner-placeholder">{busy ? <LoaderCircle className="spin" size={34} /> : result ? <Check size={34} /> : <ScanLine size={45} />}<p>{busy ? "Getting things ready…" : result ? "QR code found" : "Ready to scan a QR code"}</p></div>}
       {camera && <><div className="scanner-target" /><span className="scanner-hint">Keep the full QR code inside the frame</span></>}
     </div>
     {error && <p className="scanner-error" role="alert">{error}</p>}
-    {result && !inviteToken && <div className="scan-result" role="status"><span className="eyebrow">{result.type === "vcard" ? "CONTACT FOUND" : "LINK FOUND"}</span><h3>{result.type === "vcard" ? result.name : new URL(result.url).hostname}</h3>{result.type === "url" ? <><p className="scanned-url">{result.url}</p><a className="primary button" href={result.url} target="_blank" rel="noopener noreferrer">Open profile / link<ExternalLink size={15} /></a></> : <><p>Download the contact, then open it to add it to your address book.</p><button className="primary" onClick={saveContact}><ArrowDownToLine size={16} />Download to phone</button></>}</div>}
+    {result && !inviteToken && <div className="scan-result" role="status"><span className="eyebrow">{result.type === "vcard" ? "CONTACT FOUND" : "LINK FOUND"}</span><h3>{result.type === "vcard" ? result.name : new URL(result.url).hostname}</h3>{result.type === "url" ? <><p className="scanned-url">{result.url}</p><a className="primary button" href={result.url} target="_blank" rel="noopener noreferrer">Open profile / link<ExternalLink size={15} /></a></> : <p>This contact will be saved inside WarmMap Cards with your meeting context and private notes.</p>}</div>}
     <div className="scanner-actions"><button className="primary" disabled={busy} onClick={camera ? () => { stopCamera(); setCamera(false); } : startCamera}><Camera size={16} />{camera ? "Stop camera" : result ? "Scan another" : "Start camera"}</button><button className="outline" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Upload QR image</button><input ref={input} className="scanner-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose a QR code image" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; void scanImage(file); }} /></div>
-    {result && (inviteToken ? <EventJoin key={inviteToken} token={inviteToken} signedIn={!demo} /> : <SaveConnection key={payload} payload={payload} autoSaveInEvent />)}
+    {result && (inviteToken ? <EventJoin key={inviteToken} token={inviteToken} signedIn={!demo} /> : <SaveConnection key={payload} payload={payload} autoSaveScan />)}
     <p className="scanner-privacy">Images are decoded on your device. Saving to your account sends the contact details, event, and notes to your private workspace.</p>
   </dialog>;
 }

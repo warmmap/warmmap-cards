@@ -1,11 +1,7 @@
 "use client";
-import { ArrowDownToLine, ArrowUpRight, BriefcaseBusiness, Globe2, Instagram, Linkedin, Mail, MapPin, Phone } from "lucide-react";
-import { type StoredProfile, toVCard } from "@/lib/contact";
+import { UserPlus, ArrowUpRight, BriefcaseBusiness, Globe2, Instagram, Linkedin, Mail, MapPin, Phone } from "lucide-react";
+import { type StoredProfile } from "@/lib/contact";
 import { BrandMark } from "./brand";
-export function downloadContact(profile: StoredProfile) {
-  const url = URL.createObjectURL(new Blob([toVCard(profile)], { type: "text/vcard;charset=utf-8" }));
-  const link = document.createElement("a"); link.href = url; link.download = `${profile.name.replace(/[^a-z0-9]/gi, "-") || "contact"}.vcf`; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 export function ContactCard({ profile, publicView = false }: { profile: StoredProfile; publicView?: boolean }) {
   const initials = profile.name.split(/\s+/).filter(Boolean).slice(0, 2).map(n => n[0]).join("") || "YOU";
   return <article className={`contact-card theme-${profile.theme}`}>
@@ -20,7 +16,7 @@ export function ContactCard({ profile, publicView = false }: { profile: StoredPr
         {profile.website && <a href={profile.website} target="_blank" rel="noopener noreferrer"><span><Globe2 size={16} /></span><div><small>WEBSITE</small>{new URL(profile.website).hostname}</div><ArrowUpRight size={15} /></a>}
       </div>
       <div className="card-socials">{profile.linkedin && <a aria-label="LinkedIn" href={profile.linkedin} target="_blank" rel="noopener noreferrer"><Linkedin size={17} /></a>}{profile.instagram && <a aria-label="Instagram" href={profile.instagram} target="_blank" rel="noopener noreferrer"><Instagram size={17} /></a>}{profile.company && <span><BriefcaseBusiness size={15} /> Professional profile</span>}</div>
-      {publicView ? <a className="save-contact button" href={`/api/contacts/${profile.slug}`}><ArrowDownToLine size={17} />Save contact</a> : <button className="save-contact" onClick={() => downloadContact(profile)}><ArrowDownToLine size={17} />Save contact</button>}
+      {publicView ? <button className="save-contact" onClick={() => document.getElementById("save-in-cards")?.scrollIntoView({ behavior: "smooth", block: "start" })}><UserPlus size={17} />Save in WarmMap Cards</button> : <p className="save-contact flex items-center justify-center gap-2"><UserPlus size={17} />Connect on WarmMap Cards</p>}
       <p className="card-footer">Contact card by WarmMap</p>
     </div>
   </article>;

@@ -55,6 +55,7 @@ async function main() {
     const [savedScan, retry] = await Promise.all([request("/api/network/contacts", "a", scan, "POST", 201), request("/api/network/contacts", "a", scan, "POST", 201)]);
     assert.equal(savedScan.meetingId, retry.meetingId); assert.equal(savedScan.meetingId, scanId);
     const afterScan = await request("/api/network", "a");
+    assert.deepEqual(afterScan.contacts[0].meetings[0].event, { id: event.id, name: event.name, date: event.date, location: event.location });
     assert.equal(afterScan.contacts.length, 1); assert.equal(afterScan.contacts[0].meetings.length, 3);
     assert.equal(afterScan.contacts[0].meetings.find((meeting: { id: string }) => meeting.id === scanId).eventId, event.id);
     const secondEvent = (await request("/api/network/events", "a", { name: "Second meetup", date: "2026-12-16", location: "", notes: "" }, "POST", 201)).event;
@@ -114,13 +115,26 @@ async function main() {
     assert.equal((await request("/api/network", "a")).contacts[0].meetings[0].notes, "Updated private note");
     const resolved = await request("/api/network/resolve", null, { payload: new URL(`/p/${profile.slug}`, base).href });
     assert.equal(resolved.sourceSlug, profile.slug); assert.equal("meetings" in resolved.details, false); assert.equal("notes" in resolved.details, false);
-    const vcard = await (await fetch(new URL(`/api/contacts/${profile.slug}`, base))).text();
-    assert.ok(!vcard.includes("Private first conversation") && !vcard.includes("Updated private note"));
+    await request(`/api/contacts/${profile.slug}`, null, undefined, "GET", 410);
     await request("/api/profile", "a", { ...demoProfile, published: false }, "PUT");
     const privateQr = await fetch(new URL("/api/profile/qr", base), { headers: { Cookie: cookies.a } });
     assert.equal(privateQr.status, 200); const privatePng = Buffer.from(await privateQr.arrayBuffer());
     assert.equal(privatePng.subarray(0, 8).toString("hex"), "89504e470d0a1a0a"); assert.notDeepEqual(privatePng, publishedPng);
     await request("/api/network/resolve", null, { payload: new URL(`/p/${profile.slug}`, base).href }, "POST", 404);
+
+    const decodedPrivate = PNG.sync.read(privatePng);
+    const appLink = jsQR(new Uint8ClampedArray(decodedPrivate.data), decodedPrivate.width, decodedPrivate.height)?.data;
+    assert.ok(appLink && new URL(appLink).pathname === "/collect");
+    const snapshot = await request("/api/network/resolve", null, { payload: appLink });
+    assert.equal(snapshot.details.email, demoProfile.email);
+    assert.equal(snapshot.sourceSlug, "");
+    assert.equal((await fetch(new URL("/collect", base))).status, 200);
+    const unknownReceipt = await request("/api/network/contacts", "a", { ...input, scanId: randomUUID(), meeting: { ...input.meeting, eventId: "", notes: "Reconnect over shared interests" } }, "POST", 201);
+    const unknown = (await request("/api/network", "a")).contacts[0].meetings.find((item: { id: string }) => item.id === unknownReceipt.meetingId);
+    assert.equal(unknown.eventId, ""); assert.equal(unknown.event, null); assert.equal(unknown.eventLabel, "Unknown");
+    await request(`/api/network/contacts/${unknownReceipt.contactId}/meetings/${unknownReceipt.meetingId}`, "a", input.meeting, "PATCH");
+    const reassigned = (await request("/api/network", "a")).contacts[0].meetings.find((item: { id: string }) => item.id === unknownReceipt.meetingId);
+    assert.equal(reassigned.event.name, event.name); assert.equal(reassigned.eventLabel, event.name);
     assert.equal((await request("/api/network", "a")).contacts.length, 1);
     console.log("PASS: shared-event invitations and QR decoding, idempotent memberships, separate attendee contacts and private notes, organizer permissions, event context, authenticated persistence, and contact QR downloads.");
   } finally {
