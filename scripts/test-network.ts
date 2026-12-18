@@ -136,8 +136,45 @@ async function main() {
     const reassigned = (await request("/api/network", "a")).contacts[0].meetings.find((item: { id: string }) => item.id === unknownReceipt.meetingId);
     assert.equal(reassigned.event.name, event.name); assert.equal(reassigned.eventLabel, event.name);
     assert.equal((await request("/api/network", "a")).contacts.length, 1);
-    console.log("PASS: shared-event invitations and QR decoding, idempotent memberships, separate attendee contacts and private notes, organizer permissions, event context, authenticated persistence, and contact QR downloads.");
+
+    const presetInput = { name: "Event email card", audience: "Speaker shortlist", eventId: event.id, fields: ["email"], theme: "sage" };
+    await request("/api/qr-presets", null, undefined, "GET", 401);
+    await request("/api/qr-presets", "a", { ...presetInput, eventId: randomUUID() }, "POST", 404);
+    const emailPreset = (await request("/api/qr-presets", "a", presetInput, "POST", 201)).preset;
+    const phonePreset = (await request("/api/qr-presets", "a", {
+      ...presetInput, name: "Phone card", eventId: "", fields: ["phone"], theme: "midnight",
+    }, "POST", 201)).preset;
+    assert.notEqual(emailPreset.id, phonePreset.id);
+    const library = (await request("/api/qr-presets", "a")).presets;
+    assert.deepEqual(new Set(library.map((preset: { id: string }) => preset.id)), new Set([emailPreset.id, phonePreset.id]));
+    assert.deepEqual((await request("/api/qr-presets", "b")).presets, []);
+    await request(`/api/qr-presets/${emailPreset.id}`, "b", {}, "DELETE", 404);
+
+    const emailUrl = new URL(`/card/${emailPreset.id}`, base);
+    const phoneUrl = new URL(`/card/${phonePreset.id}`, base);
+    const cardPage = await fetch(emailUrl);
+    assert.equal(cardPage.status, 200);
+    const cardHtml = await cardPage.text();
+    assert.ok(cardHtml.includes(demoProfile.email));
+    for (const privateValue of [presetInput.name, presetInput.audience, event.name, demoProfile.phone, demoProfile.bio, profile.slug]) {
+      assert.ok(!cardHtml.includes(privateValue), "Shared card HTML must omit private details");
+    }
+    await request("/api/profile", "a", { ...demoProfile, email: "later@example.com", published: true }, "PUT");
+    const scannedEmail = await request("/api/network/resolve", null, { payload: emailUrl.href });
+    assert.equal(scannedEmail.sourceSlug, emailPreset.id);
+    assert.equal(scannedEmail.details.email, demoProfile.email);
+    assert.equal(scannedEmail.details.phone, "");
+    const scannedPhone = await request("/api/network/resolve", "b", { payload: phoneUrl.href });
+    assert.equal(scannedPhone.details.email, "");
+    assert.equal(scannedPhone.details.phone, demoProfile.phone);
+
+    await request(`/api/qr-presets/${emailPreset.id}`, "a", {}, "DELETE");
+    await request("/api/network/resolve", null, { payload: emailUrl.href }, "POST", 404);
+    assert.equal((await fetch(emailUrl)).status, 404);
+    await request("/api/network/resolve", null, { payload: phoneUrl.href });
+    console.log("PASS: shared events, account contacts and notes, and independent QR presets with field privacy, stable snapshots, and revocation.");
   } finally {
+    await db.collection(collections.qrPresets).deleteMany({ ownerId: { $in: [ownerA, ownerB] } });
     await db.collection(collections.contacts).deleteMany({ ownerId: { $in: [ownerA, ownerB] } });
     await db.collection(collections.events).deleteMany({ ownerId: { $in: [ownerA, ownerB] } });
     await db.collection(collections.preferences).deleteMany({ _id: { $in: [ownerA, ownerB] } } as never);
