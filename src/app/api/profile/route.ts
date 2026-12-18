@@ -25,7 +25,8 @@ export async function PUT(request: Request) {
     const db = await database();
     const profiles = db.collection(collections.profiles);
     await profiles.createIndex({ slug: 1 }, { unique: true });
-    const profile = await profiles.findOneAndUpdate({ _id: session.user.id as never }, { $set: { ...parsed.data, updatedAt: new Date() }, $setOnInsert: { slug: crypto.randomUUID(), createdAt: new Date() } }, { upsert: true, returnDocument: "after" });
+    const searchVisible = parsed.data.published ? parsed.data.searchVisible : false;
+    const profile = await profiles.findOneAndUpdate({ _id: session.user.id as never }, { $set: { ...parsed.data, ...(searchVisible !== undefined ? { searchVisible } : {}), updatedAt: new Date() }, $setOnInsert: { slug: crypto.randomUUID(), createdAt: new Date() } }, { upsert: true, returnDocument: "after" });
     return Response.json({ profile: ownedProfile(profile!) });
   } catch { return Response.json({ error: "We couldn’t save your profile. Please try again." }, { status: 503 }); }
 }

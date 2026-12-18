@@ -73,6 +73,8 @@ src/
 
 ## Data and privacy
 
+The public homepage includes search and social metadata. Set `SITE_URL` to the canonical HTTPS origin if it differs from `AUTH_URL`. Local HTTP and Vercel preview builds use `noindex`. On the public site, the sitemap lists the homepage and published cards whose owners enable **Allow search engines to index my public card**. Private workspaces, invite links, and other shared cards use `noindex` and stay out of the sitemap.
+
 Each Google account signs in to one workspace. Account settings can transfer an entire workspace to an empty workspace's verified Google address, using a single-use code that expires after 30 minutes. The original sign-in loses access when the recipient accepts. Workspace deletion requires a typed confirmation. Google tokens are not stored in profile documents. Anyone with a published, unlisted, or enabled preset link can read the details shared through that link.
 
 Unpublish to disable the public profile link and revoke any active unlisted link separately. Preset links have their own disable control. These controls cannot revoke legacy snapshots encoded directly in a QR or contacts that somebody already saved in their account.

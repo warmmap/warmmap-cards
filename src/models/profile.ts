@@ -22,5 +22,20 @@ export async function publicProfile(slug: string): Promise<StoredProfile | null>
   const doc = await db.collection(collections.profiles).findOne(unlisted
     ? { unlistedId: slug.slice(2) }
     : { published: true, ...(legacy ? { slug } : { publicAlias: slug }) });
-  return doc ? { ...profileSchema.parse(doc), slug: unlisted ? slug.slice(2) : doc.slug as string } : null;
+  if (!doc) return null;
+  const profile = profileSchema.parse(doc);
+  if (unlisted) return { ...profile, published: false, searchVisible: false, slug: slug.slice(2) };
+  return { ...profile, slug: doc.slug as string, ...(doc.publicAlias ? { publicAlias: doc.publicAlias as string } : {}) };
+}
+
+export function publishedProfilePath(profile: Pick<StoredProfile, "slug" | "publicAlias">) {
+  return `/p/${profile.publicAlias || profile.slug}`;
+}
+
+export async function listIndexableProfiles() {
+  if (!process.env.MONGODB_URI) return [];
+  const db = await database();
+  return db.collection<{ slug: string; publicAlias?: string; updatedAt?: Date; published: boolean; searchVisible?: boolean }>(collections.profiles)
+    .find({ published: true, searchVisible: true }, { projection: { _id: 0, slug: 1, publicAlias: 1, updatedAt: 1 } })
+    .sort({ _id: 1 }).limit(49_999).toArray();
 }

@@ -20,6 +20,7 @@ export const profileSchema = z.object({
   phone: z.string().trim().max(30).regex(/^[+\d\s().-]*$/, "Enter a valid phone number"),
   location: z.string().trim().max(100), website: safeUrl, linkedin: safeUrl, instagram: safeUrl,
   theme: z.enum(["terracotta", "sage", "midnight"]), published: z.boolean(),
+  searchVisible: z.boolean().optional(),
   photo: z.union([cardImage, z.literal("")]).optional(),
   logo: z.union([cardImage, z.literal("")]).optional(),
   layout: cardLayoutSchema.optional(),

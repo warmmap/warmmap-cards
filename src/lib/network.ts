@@ -2,7 +2,7 @@ import { z } from "zod";
 import { emptyProfile, profileSchema } from "./contact";
 import { parseQrPayload } from "./scan";
 
-export const contactDetailsSchema = profileSchema.omit({ theme: true, published: true, photo: true, logo: true, layout: true, qrColor: true }).extend({ name: z.string().trim().min(1, "Add a contact name").max(80) });
+export const contactDetailsSchema = profileSchema.omit({ theme: true, published: true, searchVisible: true, photo: true, logo: true, layout: true, qrColor: true }).extend({ name: z.string().trim().min(1, "Add a contact name").max(80) });
 export type ContactDetails = z.infer<typeof contactDetailsSchema>;
 export const eventInputSchema = z.object({ name: z.string().trim().min(1, "Add an event name").max(100), date: z.iso.date(), location: z.string().trim().max(100), notes: z.string().trim().max(2000) });
 export type NetworkEvent = z.infer<typeof eventInputSchema> & { id: string; createdAt: string; role?: "organizer" | "member"; shareToken?: string; archived?: boolean };

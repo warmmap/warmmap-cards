@@ -27,6 +27,29 @@ async function main() {
     const data = await response.json(); assert.equal(response.status, expected, `${path}: ${data.error || response.status}`); return data;
   }
   try {
+    const siteOrigin = new URL(process.env.SITE_URL || base.href);
+    const searchChecks = siteOrigin.protocol === "https:" && process.env.VERCEL_ENV !== "preview";
+    const html = async (path: string, user?: keyof typeof cookies) => {
+      const response = await fetch(new URL(path, base), { headers: { "User-Agent": "Twitterbot", ...(user ? { Cookie: cookies[user] } : {}) } });
+      assert.equal(response.status, 200, path);
+      return response.text();
+    };
+    const home = await html("/");
+    assert.match(home, /A free digital business card you can share with a QR code/);
+    assert.ok(home.includes(siteOrigin.origin + "/social-card"));
+    assert.match(home, /application\/ld\+json/);
+    assert.match(home, new RegExp(`name="robots" content="${searchChecks ? "index, follow" : "noindex, nofollow"}"`), "Homepage indexing should follow the deployment");
+    assert.match(await html("/", "a"), /name="robots" content="noindex, nofollow"/);
+    assert.match(await html("/demo"), /name="robots" content="noindex, nofollow"/);
+    const robots = await (await fetch(new URL("/robots.txt", base))).text();
+    assert.match(robots, /Disallow: \/api\//);
+    assert.equal(robots.includes(siteOrigin.origin + "/sitemap.xml"), searchChecks);
+    const socialCard = await fetch(new URL("/social-card", base));
+    assert.equal(socialCard.headers.get("content-type"), "image/png");
+    const socialPng = Buffer.from(await socialCard.arrayBuffer());
+    assert.equal(socialPng.readUInt32BE(16), 1200);
+    assert.equal(socialPng.readUInt32BE(20), 630);
+
     const providers = await request("/api/auth/providers", null);
     assert.equal(providers.google.callbackUrl, new URL("/api/auth/callback/google", base).href);
     await request("/api/network", null, undefined, "GET", 401);
@@ -190,6 +213,21 @@ async function main() {
     const alias = "test-" + randomUUID().slice(0, 12);
     await request("/api/profile/sharing", "a", { action: "address", address: alias }, "PATCH");
     assert.equal((await request("/api/network/resolve", null, { payload: new URL(`/p/${alias}`, base).href })).sourceSlug, profile.slug);
+    const sitemap = async () => (await fetch(new URL("/sitemap.xml", base))).text();
+    const canonicalCard = new URL(`/p/${alias}`, siteOrigin).href;
+    assert.match(await html(`/p/${alias}`), /name="robots" content="noindex, nofollow"/);
+    assert.ok(!(await sitemap()).includes(canonicalCard), "A published card is excluded until its owner opts in.");
+    await request("/api/profile", "a", { ...demoProfile, published: true, searchVisible: true }, "PUT");
+    const oldAddress = await html(`/p/${profile.slug}`);
+    assert.ok(oldAddress.includes(`rel="canonical" href="${canonicalCard}"`));
+    assert.equal((await sitemap()).includes(canonicalCard), searchChecks);
+    if (searchChecks) assert.match(oldAddress, /name="robots" content="index, follow"/);
+    assert.match(await html(`/card/${emailPreset.id}`), /name="robots" content="noindex, nofollow"/);
+    const privateShare = (await request("/api/profile/sharing", "a", { action: "rotate" }, "PATCH")).profile.unlistedId;
+    assert.match(await html(`/p/u-${privateShare}`), /name="robots" content="noindex, nofollow"/);
+    await request("/api/profile", "a", { ...demoProfile, published: false, searchVisible: true }, "PUT");
+    assert.ok(!(await sitemap()).includes(canonicalCard), "Unpublishing removes the profile from the sitemap.");
+    assert.equal((await request("/api/profile", "a")).profile.searchVisible, false);
     const manage = (user: keyof typeof cookies, body: unknown, expected = 200) => request("/api/network/manage", user, body, "POST", expected);
     await manage("b", { action: "delete-contact", id: person.id }, 404);
     await manage("a", { action: "edit-contact", id: person.id, details: { ...input.details, phone: "+15550101", location: "New location" } });
