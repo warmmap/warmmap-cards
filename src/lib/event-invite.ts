@@ -1,3 +1,12 @@
+import { z } from "zod";
+
+export const inviteSettingsSchema = z.object({
+  action: z.enum(["settings", "regenerate", "revoke"]),
+  expires: z.union([z.iso.date(), z.literal("")]),
+  emails: z.array(z.email().max(254)).max(100),
+});
+export type InviteSettings = z.infer<typeof inviteSettingsSchema>;
+
 export const inviteTokenPattern = /^[A-Za-z0-9_-]{32}$/;
 export function invitePath(token: string) {
   if (!inviteTokenPattern.test(token)) throw new Error("Invalid event invitation");
@@ -12,5 +21,5 @@ export function eventInviteToken(value: string, origin: string) {
   } catch { return null; }
 }
 export function safeSignInReturn(value?: string) {
-  return value && /^\/join\/[A-Za-z0-9_-]{32}$/.test(value) ? value : "/";
+  return value === "/account" || value && /^\/join\/[A-Za-z0-9_-]{32}$/.test(value) ? value : "/";
 }

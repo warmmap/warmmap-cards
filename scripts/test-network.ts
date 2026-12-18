@@ -14,13 +14,14 @@ async function main() {
   const base = new URL(process.env.AUTH_URL || "http://127.0.0.1:3000");
   assert.ok(["localhost", "127.0.0.1"].includes(base.hostname) && base.protocol === "http:", "Integration tests require a local HTTP app");
   assert.ok(process.env.AUTH_SECRET && process.env.MONGODB_URI, "Configure AUTH_SECRET and MONGODB_URI first");
-  const ownerA = `warmmap-test-${randomUUID()}`, ownerB = `warmmap-test-${randomUUID()}`;
+  const ownerA = `warmmap-test-${randomUUID()}`, ownerB = `warmmap-test-${randomUUID()}`, ownerC = `warmmap-test-${randomUUID()}`;
+  const recipientEmail = "warmmap-test-recipient@example.com";
   const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 });
   await client.connect();
   const db = client.db(process.env.MONGODB_DB || "warmmap_cards");
-  const cookie = async (sub: string) => `authjs.session-token=${await encode({ secret: process.env.AUTH_SECRET!, salt: "authjs.session-token", token: { sub, name: "Integration Test", email: "integration@example.com" }, maxAge: 300 })}`;
-  const cookies = { a: await cookie(ownerA), b: await cookie(ownerB) };
-  async function request(path: string, user: "a" | "b" | null, body?: unknown, method = "POST", expected = 200) {
+  const cookie = async (sub: string, email: string) => `authjs.session-token=${await encode({ secret: process.env.AUTH_SECRET!, salt: "authjs.session-token", token: { sub, name: "Integration Test", email, verifiedEmail: email }, maxAge: 600 })}`;
+  const cookies = { a: await cookie(ownerA, "integration-a@example.com"), b: await cookie(ownerB, "integration-b@example.com"), c: await cookie(ownerC, recipientEmail) };
+  async function request(path: string, user: keyof typeof cookies | null, body?: unknown, method = "POST", expected = 200) {
     const response = await fetch(new URL(path, base), { signal: AbortSignal.timeout(30000), method: body ? method : "GET", headers: { ...(user ? { Cookie: cookies[user] } : {}), Origin: base.origin, "Content-Type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) });
     assert.ok(response.headers.get("content-type")?.includes("application/json"), `${path}: expected JSON, received HTTP ${response.status}`);
     const data = await response.json(); assert.equal(response.status, expected, `${path}: ${data.error || response.status}`); return data;
@@ -117,6 +118,8 @@ async function main() {
     assert.equal(resolved.sourceSlug, profile.slug); assert.equal("meetings" in resolved.details, false); assert.equal("notes" in resolved.details, false);
     await request(`/api/contacts/${profile.slug}`, null, undefined, "GET", 410);
     await request("/api/profile", "a", { ...demoProfile, published: false }, "PUT");
+    await request("/api/profile/qr", "a", undefined, "GET", 404);
+    const unlistedId = (await request("/api/profile/sharing", "a", { action: "rotate" }, "PATCH")).profile.unlistedId;
     const privateQr = await fetch(new URL("/api/profile/qr", base), { headers: { Cookie: cookies.a } });
     assert.equal(privateQr.status, 200); const privatePng = Buffer.from(await privateQr.arrayBuffer());
     assert.equal(privatePng.subarray(0, 8).toString("hex"), "89504e470d0a1a0a"); assert.notDeepEqual(privatePng, publishedPng);
@@ -124,10 +127,12 @@ async function main() {
 
     const decodedPrivate = PNG.sync.read(privatePng);
     const appLink = jsQR(new Uint8ClampedArray(decodedPrivate.data), decodedPrivate.width, decodedPrivate.height)?.data;
-    assert.ok(appLink && new URL(appLink).pathname === "/collect");
+    assert.ok(appLink && new URL(appLink).pathname === `/p/u-${unlistedId}`);
     const snapshot = await request("/api/network/resolve", null, { payload: appLink });
     assert.equal(snapshot.details.email, demoProfile.email);
-    assert.equal(snapshot.sourceSlug, "");
+    assert.equal(snapshot.sourceSlug, unlistedId);
+    await request("/api/profile/sharing", "a", { action: "revoke" }, "PATCH");
+    await request("/api/network/resolve", null, { payload: appLink }, "POST", 404);
     assert.equal((await fetch(new URL("/collect", base))).status, 200);
     const unknownReceipt = await request("/api/network/contacts", "a", { ...input, scanId: randomUUID(), meeting: { ...input.meeting, eventId: "", notes: "Reconnect over shared interests" } }, "POST", 201);
     const unknown = (await request("/api/network", "a")).contacts[0].meetings.find((item: { id: string }) => item.id === unknownReceipt.meetingId);
@@ -153,7 +158,7 @@ async function main() {
     const emailUrl = new URL(`/card/${emailPreset.id}`, base);
     const phoneUrl = new URL(`/card/${phonePreset.id}`, base);
     const cardPage = await fetch(emailUrl);
-    assert.equal(cardPage.status, 200);
+    assert.equal(cardPage.status, 200, "The email preset should open publicly.");
     const cardHtml = await cardPage.text();
     assert.ok(cardHtml.includes(demoProfile.email));
     for (const privateValue of [presetInput.name, presetInput.audience, event.name, demoProfile.phone, demoProfile.bio, profile.slug]) {
@@ -168,12 +173,79 @@ async function main() {
     assert.equal(scannedPhone.details.email, "");
     assert.equal(scannedPhone.details.phone, demoProfile.phone);
 
+    await request(`/api/qr-presets/${emailPreset.id}`, "a", { ...presetInput, name: "Updated email card" }, "PATCH");
+    assert.equal((await request("/api/network/resolve", null, { payload: emailUrl.href })).details.email, demoProfile.email);
+    await request(`/api/qr-presets/${emailPreset.id}`, "a", { ...presetInput, showName: false, refresh: true }, "PATCH");
+    const refreshed = await request("/api/network/resolve", null, { payload: emailUrl.href });
+    assert.equal(refreshed.details.email, "later@example.com");
+    assert.equal(refreshed.details.name, "Shared contact");
+    assert.ok(!(await (await fetch(emailUrl)).text()).includes(demoProfile.name));
     await request(`/api/qr-presets/${emailPreset.id}`, "a", {}, "DELETE");
     await request("/api/network/resolve", null, { payload: emailUrl.href }, "POST", 404);
     assert.equal((await fetch(emailUrl)).status, 404);
+    await request(`/api/qr-presets/${emailPreset.id}`, "a", { restore: true }, "PATCH");
+    await request("/api/network/resolve", null, { payload: emailUrl.href });
     await request("/api/network/resolve", null, { payload: phoneUrl.href });
-    console.log("PASS: shared events, account contacts and notes, and independent QR presets with field privacy, stable snapshots, and revocation.");
+
+    const alias = "test-" + randomUUID().slice(0, 12);
+    await request("/api/profile/sharing", "a", { action: "address", address: alias }, "PATCH");
+    assert.equal((await request("/api/network/resolve", null, { payload: new URL(`/p/${alias}`, base).href })).sourceSlug, profile.slug);
+    const manage = (user: keyof typeof cookies, body: unknown, expected = 200) => request("/api/network/manage", user, body, "POST", expected);
+    await manage("b", { action: "delete-contact", id: person.id }, 404);
+    await manage("a", { action: "edit-contact", id: person.id, details: { ...input.details, phone: "+15550101", location: "New location" } });
+    await request("/api/network/contacts", "a", { ...input, details: { ...input.details, phone: "", location: "" } }, "POST", 201);
+    await manage("a", { action: "save-intro", id: person.id, draft: "Edited introduction" });
+    const corrected = (await request("/api/network", "a")).contacts[0];
+    assert.equal(corrected.details.phone, "+15550101");
+    assert.equal(corrected.details.location, "New location");
+    assert.equal(corrected.introDraft, "Edited introduction");
+    const manualMeeting = { action: "add-meeting", id: person.id, meetingId: randomUUID(), meeting: input.meeting };
+    await manage("a", manualMeeting);
+    await manage("a", manualMeeting);
+    assert.equal((await request("/api/network", "a")).contacts[0].meetings.filter((item: { id: string }) => item.id === manualMeeting.meetingId).length, 1);
+    await manage("a", { action: "delete-meeting", id: person.id, meetingId: manualMeeting.meetingId });
+    const secondContact = await request("/api/network/contacts", "a", { ...input, sourceSlug: "", details: { ...demoProfile, name: "Different person", email: "different@example.com" } }, "POST", 201);
+    await manage("a", { action: "merge-contact", id: person.id, sourceId: secondContact.contactId });
+    assert.equal((await request("/api/network", "a")).contacts.length, 1);
+    const disposableContact = await request("/api/network/contacts", "a", { ...input, sourceSlug: "", details: { ...demoProfile, email: "disposable@example.com" } }, "POST", 201);
+    await manage("a", { action: "delete-contact", id: disposableContact.contactId });
+
+    await manage("b", { action: "edit-event", id: event.id, event }, 404);
+    await manage("a", { action: "edit-event", id: event.id, event: { ...event, name: "Updated meetup", location: "New venue" } });
+    assert.equal((await request(`/api/events/${invitation.token}`, null)).event.name, "Updated meetup");
+    await manage("b", { action: "member-notes", id: event.id, notes: "Private attendee note" });
+    assert.equal((await request("/api/network", "b")).events[0].notes, "Private attendee note");
+    await manage("b", { action: "leave-membership", id: event.id });
+    assert.equal((await request("/api/network", "b")).events.length, 0);
+    assert.equal((await request("/api/network", "b")).contacts.length, 1);
+    const permissions = { expires: "", emails: [recipientEmail] };
+    await request(`/api/network/events/${event.id}/share`, "a", { ...permissions, action: "settings", expires: "2000-01-01" }, "PATCH");
+    await request(`/api/events/${invitation.token}`, null, undefined, "GET", 404);
+    const newInvite = await request(`/api/network/events/${event.id}/share`, "a", { ...permissions, action: "regenerate" }, "PATCH");
+    await request("/api/network/events/join", "b", { token: newInvite.token }, "POST", 403);
+    await request(`/api/network/events/${event.id}/share`, "a", { ...permissions, action: "revoke" }, "PATCH");
+    await request(`/api/events/${newInvite.token}`, null, undefined, "GET", 404);
+    await manage("a", { action: "archive-event", id: event.id, archived: true });
+    await request("/api/network/active-event", "a", { eventId: event.id }, "PUT", 404);
+    await manage("a", { action: "archive-event", id: event.id, archived: false });
+    await manage("a", { action: "delete-event", id: secondEvent.id });
+
+    await request("/api/account", "a", { action: "transfer", email: recipientEmail });
+    await request("/api/account", "a", { action: "cancel" });
+    const transfer = await request("/api/account", "a", { action: "transfer", email: recipientEmail });
+    await request("/api/account", "b", { action: "accept", code: transfer.code }, "POST", 404);
+    await request("/api/account", "c", { action: "accept", code: transfer.code });
+    assert.equal((await request("/api/profile", "a")).profile, null);
+    assert.equal((await request("/api/profile", "c")).profile.slug, profile.slug);
+    assert.equal((await request("/api/network", "c")).contacts[0].introDraft, "Edited introduction");
+    await request("/api/account", "c", { action: "delete", confirm: "DELETE" });
+    assert.equal((await request("/api/profile", "c")).profile, null);
+    assert.equal((await request("/api/network", "b")).contacts.length, 1);
+    await request("/api/network/resolve", null, { payload: emailUrl.href }, "POST", 404);
+    console.log("PASS: sharing, contact and meeting edits, invitation controls, event management, editable QR presets, card links, and workspace transfer and deletion.");
   } finally {
+    await db.collection<{ _id: string }>(collections.accountBindings).deleteMany({ _id: { $in: [ownerA, ownerB, ownerC] } });
+    await db.collection<{ _id: string }>(collections.accountTransfers).deleteMany({ _id: { $in: [ownerA, ownerB, ownerC] } });
     await db.collection(collections.qrPresets).deleteMany({ ownerId: { $in: [ownerA, ownerB] } });
     await db.collection(collections.contacts).deleteMany({ ownerId: { $in: [ownerA, ownerB] } });
     await db.collection(collections.events).deleteMany({ ownerId: { $in: [ownerA, ownerB] } });

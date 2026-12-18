@@ -2,10 +2,10 @@ import { z } from "zod";
 import { emptyProfile, profileSchema } from "./contact";
 import { parseQrPayload } from "./scan";
 
-export const contactDetailsSchema = profileSchema.omit({ theme: true, published: true }).extend({ name: z.string().trim().min(1, "Add a contact name").max(80) });
+export const contactDetailsSchema = profileSchema.omit({ theme: true, published: true, photo: true, logo: true, layout: true, qrColor: true }).extend({ name: z.string().trim().min(1, "Add a contact name").max(80) });
 export type ContactDetails = z.infer<typeof contactDetailsSchema>;
 export const eventInputSchema = z.object({ name: z.string().trim().min(1, "Add an event name").max(100), date: z.iso.date(), location: z.string().trim().max(100), notes: z.string().trim().max(2000) });
-export type NetworkEvent = z.infer<typeof eventInputSchema> & { id: string; createdAt: string; role?: "organizer" | "member"; shareToken?: string };
+export type NetworkEvent = z.infer<typeof eventInputSchema> & { id: string; createdAt: string; role?: "organizer" | "member"; shareToken?: string; archived?: boolean };
 export type PublicEvent = Pick<NetworkEvent, "id" | "name" | "date" | "location">;
 export const meetingInputSchema = z.object({ eventId: z.union([z.uuid(), z.literal("")]), metOn: z.iso.date(), notes: z.string().trim().max(2000) });
 export type Meeting = z.infer<typeof meetingInputSchema> & { id: string; createdAt: string; event?: PublicEvent | null; eventLabel?: string };
@@ -13,14 +13,14 @@ export function meetingContext(event?: PublicEvent | null) {
   return { event: event ? { id: event.id, name: event.name, date: event.date, location: event.location } : null, eventLabel: event?.name || "Unknown" };
 }
 export function meetingEventName(meeting: Meeting | undefined, events: NetworkEvent[]) {
-  return meeting?.event?.name || events.find(event => event.id === meeting?.eventId)?.name || meeting?.eventLabel || "Unknown";
+  return events.find(event => event.id === meeting?.eventId)?.name || meeting?.event?.name || meeting?.eventLabel || "Unknown";
 }
 export const saveContactSchema = z.object({ details: contactDetailsSchema, sourceSlug: z.union([z.uuid(), z.literal("")]).default(""), meeting: meetingInputSchema, scanId: z.uuid().optional() });
 export type SaveContactInput = z.infer<typeof saveContactSchema>;
-export type SavedContact = { id: string; details: ContactDetails; sourceSlug: string; meetings: Meeting[]; createdAt: string; updatedAt: string };
+export type SavedContact = { id: string; details: ContactDetails; sourceSlug: string; meetings: Meeting[]; createdAt: string; updatedAt: string; introDraft?: string };
 export type NetworkData = { contacts: SavedContact[]; events: NetworkEvent[]; activeEventId: string };
 export type SaveReceipt = { contactId: string; meetingId: string };
-export function activeNetworkEvent(data: NetworkData) { return data.events.find(event => event.id === data.activeEventId) || null; }
+export function activeNetworkEvent(data: NetworkData) { return data.events.find(event => event.id === data.activeEventId && !event.archived) || null; }
 export function localDate() { const now = new Date(); return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`; }
 export function contactIdentity(details: ContactDetails, sourceSlug = "") {
   if (details.email) return `email:${details.email.toLowerCase()}`;

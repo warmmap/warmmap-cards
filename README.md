@@ -6,7 +6,7 @@ The interface follows the WarmMap Dine / Sales family: a rounded W mark, Geist t
 
 Use **Scan QR** in the top bar to scan with your camera or upload a PNG, JPG, or WebP QR image. Scanning happens on-device using [jsQR](https://github.com/cozmo/jsQR). Camera access requires HTTPS or localhost and starts only after pressing **Start camera**. It stops when a code is detected or the scanner closes. Signed-in contact scans save automatically under the active event or **Unknown** when none is selected. Add private notes afterward. Ordinary website QRs require review before saving. Without sign-in, **Save on this device** uses a separate demo store.
 
-**Download QR** works for private and published cards. Private cards export an app link to `/collect` with a contact snapshot in its URL fragment. The fragment is decoded in the browser and is not sent on page requests. The profile remains unpublished, but anyone with the full QR link can read the shared snapshot. Published cards export their stable public profile URL. Saved account cards download an 800px PNG from the authenticated `/api/profile/qr` endpoint; demo and unsaved cards generate the PNG locally. Private meeting notes are never included.
+**Share & QR** lets you publish your card, choose a custom public address, or enable a revocable unlisted link. Signed-in cards download an 800px PNG for the active share link. Old snapshot QRs and local demo QRs still open through `/collect`. Each QR preset has its own link and saved field selection. Edit its labels, theme, or field selection in place, choose whether to refresh its details from your current card, and disable or restore its link.
 
 **My contacts** supports searching names, companies, events, and notes, and filtering by event. Open a contact for meeting history and editable notes/date/event. Re-scanning a matching email or the same Warmmap profile adds a meeting to the existing person. **Events** groups contacts and conversations by occasion. Public cards also offer **Save to Warmmap contacts**, so scanning with the phone’s own camera can lead into the same flow. Contact downloads to a phone have been removed; the legacy download endpoint returns HTTP 410. A warm introduction draft uses your latest meeting notes and can be edited and copied. Nothing is sent automatically.
 
@@ -28,7 +28,7 @@ Use an accessible HTTPS deployment and set `AUTH_URL` to that deployment before 
 
 ## Run locally
 
-Requires Node.js 20.9+ and MongoDB (local or Atlas).
+Requires Node.js 20.9+ and a MongoDB replica set or Atlas deployment. Contact merges and workspace lifecycle operations use transactions.
 
 ```powershell
 npm install
@@ -73,9 +73,9 @@ src/
 
 ## Data and privacy
 
-One profile per Google account. The Google subject identifier is the MongoDB document key, so one account cannot edit another account’s profile. Public slugs are random UUIDs with a unique database index. Auth sessions use signed/encrypted JWT cookies; Google tokens are not stored in profile documents. Public profile pages require the published flag, and the public query returns only the validated contact fields and slug. Public pages request search-engine no-indexing; this is not access control. Anyone with a published link can read the contact details.
+Each Google account signs in to one workspace. Account settings can transfer an entire workspace to an empty workspace's verified Google address, using a single-use code that expires after 30 minutes. The original sign-in loses access when the recipient accepts. Workspace deletion requires a typed confirmation. Google tokens are not stored in profile documents. Anyone with a published, unlisted, or enabled preset link can read the details shared through that link.
 
-Unpublishing disables the public profile link. It cannot revoke contact snapshots already shared or saved in another person’s account. Only share details you intend to make public. Changes update the existing public URL. The demo never creates a public URL.
+Unpublish to disable the public profile link and revoke any active unlisted link separately. Preset links have their own disable control. These controls cannot revoke legacy snapshots encoded directly in a QR or contacts that somebody already saved in their account.
 
 Saved contacts, events, and meeting notes are separate from public profiles. Every contact read and write is scoped to the signed-in account, and event references require ownership or membership. Each new meeting stores a snapshot of the event name, date, and location; unassigned meetings explicitly store Unknown. Organizer notes are excluded from these snapshots. Scanned websites are never fetched by the server: only public Warmmap profiles on the current app origin are resolved. A saved contact is a snapshot and remains in the saving account after the original card is unpublished. Demo contacts stay on the current browser origin and are not automatically copied to a Google account. When signing in from a scanned card, the pending QR is kept in session storage on that origin so it can be reviewed after sign-in.
 

@@ -2,10 +2,17 @@ import { toVCard, type StoredProfile } from "./contact";
 import { parseQrPayload } from "./scan";
 
 export function qrPayload(profile: StoredProfile, origin: string, demo = false) {
-  if (!demo && profile.published && profile.slug) return new URL(`/p/${profile.slug}`, origin).href;
+  const path = standardQrPath(profile);
+  if (!demo && path) return new URL(path, origin).href;
   const bytes = new TextEncoder().encode(toVCard(profile));
   const encoded = btoa(Array.from(bytes, byte => String.fromCharCode(byte)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   return new URL(`/collect#card=${encoded}`, origin).href;
+}
+
+export function standardQrPath(profile: StoredProfile) {
+  if (profile.published && profile.slug) return `/p/${profile.publicAlias || profile.slug}`;
+  if (profile.unlistedId) return `/p/u-${profile.unlistedId}`;
+  return "";
 }
 
 // The fragment stays in the browser; private profile snapshots are never published.

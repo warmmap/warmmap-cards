@@ -25,7 +25,7 @@ export async function POST(request: Request) {
           headers: { "Cache-Control": "no-store" },
         });
       }
-      const match = url.pathname.match(/^\/p\/([a-f0-9-]{36})\/?$/);
+      const match = url.pathname.match(/^\/p\/([a-z0-9-]{3,48})\/?$/);
       if ((url.origin === current.origin || localAlias) && match) {
         const profile = await publicProfile(match[1]); if (!profile) throw new ApiError("This card is no longer published.", 404);
         return Response.json({ details: contactDetailsSchema.parse(profile), sourceSlug: profile.slug });

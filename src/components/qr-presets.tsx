@@ -4,7 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import { ArrowDownToLine, Copy, ExternalLink, Plus } from "lucide-react";
 import type { StoredProfile } from "@/lib/contact";
-import { presetPath, presetProfile, shareFieldLabels, shareFields, type QrPreset, type QrPresetInput } from "@/lib/qr-preset";
+import { hasShareField, presetPath, presetSnapshot, shareFieldLabels, shareFields, type QrPreset, type QrPresetInput } from "@/lib/qr-preset";
 import { ContactCard } from "./contact-card";
 import { useNetwork } from "./network-provider";
 
@@ -17,6 +17,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
   const [selectedId, setSelectedId] = useState("");
   const [filter, setFilter] = useState("all");
   const [draft, setDraft] = useState<QrPresetInput | null>(null);
+  const [original, setOriginal] = useState<QrPreset>();
   const [loading, setLoading] = useState(!demo);
   const [retry, setRetry] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -43,15 +44,17 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
   const selected = filtered.find(preset => preset.id === selectedId) || filtered[0];
   const eventOptions = events.map(event => <option key={event.id} value={event.id}>{event.name} · {event.date}</option>);
 
-  function startDraft(source?: QrPreset) {
+  function startDraft(source?: QrPreset, editing = false) {
     setConfirmRemove(false);
     setError("");
+    setOriginal(editing ? source : undefined);
     setDraft({
-      name: source ? `${source.name.slice(0, 73)} (copy)` : "",
+      name: source ? (editing ? source.name : `${source.name.slice(0, 73)} (copy)`) : "",
       audience: source?.audience ?? "",
       eventId: source?.eventId ?? (filter === "all" ? activeEventId : filter),
-      fields: source?.fields.filter(field => Boolean(profile[field])) ?? [],
+      fields: source?.fields.filter(field => editing || hasShareField(profile, field)) ?? [],
       theme: source?.theme ?? profile.theme,
+      showName: source?.showName !== false,
     });
   }
 
@@ -61,14 +64,14 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/qr-presets", {
-        method: "POST",
+      const response = await fetch(original ? `/api/qr-presets/${original.id}` : "/api/qr-presets", {
+        method: original ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(draft),
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
-      setPresets(current => [data.preset, ...current]);
+      setPresets(current => original ? current.map(preset => preset.id === original.id ? data.preset : preset) : [data.preset, ...current]);
       setSelectedId(data.preset.id);
       setFilter("all");
       setDraft(null);
@@ -79,15 +82,16 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
     }
   }
 
-  async function remove(preset: QrPreset) {
+  async function setEnabled(preset: QrPreset, enabled: boolean) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      const response = await fetch(`/api/qr-presets/${preset.id}`, { method: "DELETE" });
+      const response = await fetch(`/api/qr-presets/${preset.id}`, enabled
+        ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restore: true }) }
+        : { method: "DELETE" });
       if (!response.ok) throw new Error((await response.json()).error);
-      setPresets(current => current.filter(item => item.id !== preset.id));
-      setSelectedId("");
+      setPresets(current => current.map(item => item.id === preset.id ? { ...item, disabled: !enabled } : item));
       setConfirmRemove(false);
     } catch (err) {
       setError((err as Error).message);
@@ -133,7 +137,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
                 </label>
                 <label className="grid gap-1 text-sm font-medium">Event
                   <select className={inputClass} value={draft.eventId} onChange={event => setDraft({ ...draft, eventId: event.target.value })}>
-                    <option value="">No event</option>{eventOptions}
+                    <option value="">No event</option>{draft.eventId && !events.some(event => event.id === draft.eventId) && <option value={draft.eventId}>Previous event</option>}{eventOptions}
                   </select>
                 </label>
                 <label className="grid gap-1 text-sm font-medium">Card theme
@@ -144,11 +148,13 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
               </div>
               <fieldset className="rounded-xl border border-stone-200 p-4">
                 <legend className="px-2 text-sm font-semibold">Details to share</legend>
-                <p className="mb-3 text-xs text-stone-600">Your name is always included. Add missing details in My card.</p>
+                <p className="mb-3 text-xs text-stone-600">Add missing details in My card.</p>
                 <div className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.showName !== false}
+                    onChange={event => setDraft({ ...draft, showName: event.target.checked })} />Name</label>
                   {shareFields.map(field => (
                     <label key={field} className="flex items-center gap-2 text-sm has-disabled:text-stone-400">
-                      <input type="checkbox" disabled={!profile[field]} checked={draft.fields.includes(field)}
+                      <input type="checkbox" disabled={!hasShareField(profile, field) && !draft.fields.includes(field)} checked={draft.fields.includes(field)}
                         onChange={event => setDraft({
                           ...draft,
                           fields: event.target.checked ? [...draft.fields, field] : draft.fields.filter(value => value !== field),
@@ -158,16 +164,19 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
                   ))}
                 </div>
               </fieldset>
+              {original && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(draft.refresh)}
+                onChange={event => setDraft({ ...draft, refresh: event.target.checked })} />Refresh selected details and card styling from My card</label>}
+              {original && <p className="text-xs text-stone-600">Saving changes updates the card opened by the existing QR and link.</p>}
               <p className="text-xs text-stone-600">Anyone with the QR or link can see the previewed details. The preset name, audience, and event are private labels.</p>
               <div className="flex flex-wrap gap-2">
-                <button className="primary" type="submit">{busy ? "Saving…" : "Save preset and generate QR"}</button>
+                <button className="primary" type="submit">{busy ? "Saving…" : original ? "Save preset changes" : "Save preset and generate QR"}</button>
                 <button className="outline" type="button" onClick={() => { setDraft(null); setError(""); }}>Cancel</button>
               </div>
             </fieldset>
           </form>
           <div className="grid justify-items-center gap-2 [&>.contact-card]:max-w-full">
             <h3 className="text-sm font-semibold text-stone-800">Recipient preview</h3>
-            <ContactCard profile={{ ...presetProfile(profile, draft.fields, draft.theme), slug: "" }} />
+            <ContactCard profile={{ ...presetSnapshot(profile, draft, original).profile, slug: "" }} />
           </div>
         </div>
       )}
@@ -191,7 +200,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
                 <strong className="break-words">{preset.name}</strong>
                 <span className="break-words text-xs text-stone-600">
                   {events.find(event => event.id === preset.eventId)?.name ?? (preset.eventId ? "Saved event" : "No event")}
-                  {preset.audience && ` · ${preset.audience}`}
+                  {preset.audience && ` · ${preset.audience}`}{preset.disabled && " · Disabled"}
                 </span>
               </button>
             ))}
@@ -199,7 +208,8 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
           </div>
           {selected && (
             <PresetShare key={selected.id} preset={selected} busy={busy} confirmRemove={confirmRemove}
-              onDuplicate={() => startDraft(selected)} onAskRemove={setConfirmRemove} onRemove={() => void remove(selected)} />
+              onEdit={() => startDraft(selected, true)} onDuplicate={() => startDraft(selected)} onAskRemove={setConfirmRemove}
+              onRemove={() => void setEnabled(selected, false)} onRestore={() => void setEnabled(selected, true)} />
           )}
         </div>
       )}
@@ -207,13 +217,15 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
   );
 }
 
-function PresetShare({ preset, busy, confirmRemove, onDuplicate, onAskRemove, onRemove }: {
+function PresetShare({ preset, busy, confirmRemove, onEdit, onDuplicate, onAskRemove, onRemove, onRestore }: {
   preset: QrPreset;
   busy: boolean;
   confirmRemove: boolean;
+  onEdit: () => void;
   onDuplicate: () => void;
   onAskRemove: (confirm: boolean) => void;
   onRemove: () => void;
+  onRestore: () => void;
 }) {
   const [qr, setQr] = useState("");
   const [link, setLink] = useState("");
@@ -221,13 +233,15 @@ function PresetShare({ preset, busy, confirmRemove, onDuplicate, onAskRemove, on
   const path = presetPath(preset.id);
   useEffect(() => {
     let active = true;
+    setQr("");
+    if (preset.disabled) return;
     const url = new URL(path, window.location.origin).href;
     setLink(url);
-    QRCode.toDataURL(url, { width: 800, margin: 4, errorCorrectionLevel: "M" })
+    QRCode.toDataURL(url, { width: 800, margin: 4, color: { dark: preset.profile.qrColor || "#34382f", light: "#ffffff" }, errorCorrectionLevel: "M" })
       .then(image => { if (active) setQr(image); })
       .catch(() => { if (active) setStatus("Couldn’t generate the image. You can still share the link."); });
     return () => { active = false; };
-  }, [path]);
+  }, [path, preset.disabled, preset.profile.qrColor]);
 
   async function copy() {
     try {
@@ -242,19 +256,21 @@ function PresetShare({ preset, busy, confirmRemove, onDuplicate, onAskRemove, on
     <div className="min-w-0 rounded-xl border border-stone-200 p-4 sm:p-5">
       <h3 className="break-words text-base font-semibold">{preset.name}</h3>
       <p className="mt-1 text-xs text-stone-600">
-        Shares {["name", ...preset.fields.map(field => shareFieldLabels[field].toLowerCase())].join(", ")} · {themes[preset.theme]}
+        {[...(preset.showName === false ? [] : ["name"]), ...preset.fields.map(field => shareFieldLabels[field].toLowerCase())].join(", ") || "No contact fields"} · {themes[preset.theme]}
       </p>
       {qr && <img className="mx-auto my-3 max-w-full rounded-lg border border-stone-100" src={qr} alt={`QR code for ${preset.name}`} width={192} height={192} />}
-      <div className="mt-3 flex flex-wrap gap-2">
+      {!preset.disabled && <><div className="mt-3 flex flex-wrap gap-2">
         {qr && <a className="primary button" href={qr} download={`warmmap-${preset.name.replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "") || "preset"}.png`}><ArrowDownToLine size={15} /> Download QR</a>}
         <button className="outline" disabled={!link} onClick={copy}><Copy size={15} /> Copy link</button>
         <a className="outline button" href={path} target="_blank" rel="noopener noreferrer">Open card <ExternalLink size={14} /></a>
       </div>
-      <input className={`${inputClass} mt-3 w-full`} readOnly aria-label="Preset share link" value={link} onFocus={event => event.target.select()} />
+      <input className={`${inputClass} mt-3 w-full`} readOnly aria-label="Preset share link" value={link} onFocus={event => event.target.select()} /></>}
       <p className="mt-2 text-xs text-stone-600" role="status">{status}</p>
       <div className="mt-3 flex flex-wrap gap-4">
+        <button className="text-button" disabled={busy} onClick={onEdit}>Edit preset</button>
         <button className="text-button" disabled={busy} onClick={onDuplicate}>Duplicate settings</button>
-        <button className="text-button" disabled={busy} onClick={() => onAskRemove(!confirmRemove)}>{confirmRemove ? "Cancel disable" : "Disable QR"}</button>
+        {preset.disabled ? <button className="text-button" disabled={busy} onClick={onRestore}>Restore QR</button>
+          : <button className="text-button" disabled={busy} onClick={() => onAskRemove(!confirmRemove)}>{confirmRemove ? "Cancel disable" : "Disable QR"}</button>}
       </div>
       {confirmRemove && (
         <div className="mt-3 grid justify-items-start gap-2 rounded-lg bg-orange-50 p-3">

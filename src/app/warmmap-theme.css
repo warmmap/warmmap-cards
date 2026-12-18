@@ -187,3 +187,7 @@ h1, h2, h3 { @apply font-sans; }
   .app-footer, .app-footer > span:last-child { @apply text-[10px]; }
   .network-toolbar h2 { @apply text-xl; }
 }
+
+.card-compact .card-cover { height: 72px; }
+.card-compact .cover-word, .card-compact .cover-orbit { display: none; }
+.card-compact .card-tag { position: static; display: block; margin-top: 6px; }

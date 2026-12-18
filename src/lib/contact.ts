@@ -1,6 +1,18 @@
 import { z } from "zod";
 
 const safeUrl = z.string().trim().max(300).refine(value => !value || (() => { try { return ["https:", "http:"].includes(new URL(value).protocol); } catch { return false; } })(), "Use a complete http:// or https:// URL");
+const cardImage = z.string().max(130_000).regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/, "Choose a valid card image");
+export const customFieldsSchema = z.array(z.object({
+  label: z.string().trim().min(1).max(40),
+  value: z.string().trim().min(1).max(160),
+})).max(5);
+export const cardLayoutSchema = z.enum(["classic", "compact"]);
+const qrColorSchema = z.enum(["#34382f", "#7c2d12", "#14532d", "#1e3a8a"]);
+export const publicAliasSchema = z.union([
+  z.literal(""),
+  z.string().trim().toLowerCase().regex(/^(?!u-)[a-z0-9]+(?:-[a-z0-9]+)*$/).min(3).max(48)
+    .refine(value => !z.uuid().safeParse(value).success, "Choose a custom address."),
+]);
 export const profileSchema = z.object({
   name: z.string().trim().min(2, "Enter at least 2 characters for your name").max(80),
   title: z.string().trim().max(100), company: z.string().trim().max(100),
@@ -8,9 +20,14 @@ export const profileSchema = z.object({
   phone: z.string().trim().max(30).regex(/^[+\d\s().-]*$/, "Enter a valid phone number"),
   location: z.string().trim().max(100), website: safeUrl, linkedin: safeUrl, instagram: safeUrl,
   theme: z.enum(["terracotta", "sage", "midnight"]), published: z.boolean(),
+  photo: z.union([cardImage, z.literal("")]).optional(),
+  logo: z.union([cardImage, z.literal("")]).optional(),
+  layout: cardLayoutSchema.optional(),
+  qrColor: qrColorSchema.optional(),
+  customFields: customFieldsSchema.optional(),
 });
 export type Profile = z.infer<typeof profileSchema>;
-export type StoredProfile = Profile & { slug: string };
+export type StoredProfile = Profile & { slug: string; publicAlias?: string; unlistedId?: string };
 export const emptyProfile: Profile = { name: "", title: "", company: "", bio: "", email: "", phone: "", location: "", website: "", linkedin: "", instagram: "", theme: "terracotta", published: false };
 export const demoProfile: StoredProfile = { name: "Alex Morgan", title: "Product designer", company: "Studio North", bio: "Building thoughtful digital experiences. Always up for good design, big ideas, and a great cup of coffee.", email: "alex@example.com", phone: "+1 (415) 555-0123", location: "San Francisco, CA", website: "https://example.com", linkedin: "", instagram: "", theme: "terracotta", published: false, slug: "demo" };
 const escapeVCard = (value: string) => value.replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
