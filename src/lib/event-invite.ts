@@ -21,5 +21,7 @@ export function eventInviteToken(value: string, origin: string) {
   } catch { return null; }
 }
 export function safeSignInReturn(value?: string) {
-  return value === "/account" || value && /^\/join\/[A-Za-z0-9_-]{32}$/.test(value) ? value : "/";
+  if (value === "/account" || value === "/?view=contacts") return value;
+  if (value && /^\/join\/[A-Za-z0-9_-]{32}$/.test(value)) return value;
+  return "/";
 }

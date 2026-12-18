@@ -4,7 +4,8 @@ import { useState } from "react";
 import type { StoredProfile } from "@/lib/contact";
 
 export function CardSharing({ profile, onUpdate }: { profile: StoredProfile; onUpdate: (profile: StoredProfile) => void }) {
-  const [address, setAddress] = useState(profile.publicAlias || "");
+  const [addressDraft, setAddress] = useState<string>();
+  const address = addressDraft ?? profile.publicAlias ?? "";
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
@@ -21,7 +22,7 @@ export function CardSharing({ profile, onUpdate }: { profile: StoredProfile; onU
       const data = await response.json();
       if (!response.ok) throw new Error(data.error);
       onUpdate(data.profile);
-      setAddress(data.profile.publicAlias || "");
+      setAddress(undefined);
       setNotice(action === "address" ? "Address saved." : action === "rotate" ? "Unlisted link ready." : "Unlisted link revoked.");
     } catch (error) {
       setNotice((error as Error).message);

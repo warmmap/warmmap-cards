@@ -12,7 +12,8 @@ export function ContactFields({ details, onChange }: { details: ContactDetails; 
     <div className="form-fields">
       {fields.map(([key, label, type, maxLength]) => (
         <label key={key}>{label}
-          <input type={type} maxLength={maxLength} required={key === "name"} value={details[key]}
+          <input type={type === "url" ? "text" : type} inputMode={type === "url" ? "url" : undefined}
+            maxLength={maxLength} required={key === "name"} value={details[key]}
             onChange={event => onChange({ ...details, [key]: event.target.value })} />
         </label>
       ))}

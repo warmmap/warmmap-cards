@@ -4,13 +4,39 @@ import { demoProfile, profileSchema, toVCard } from "./contact";
 import { parseQrPayload } from "./scan";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
+import { workspaceView, workspaceViews } from "./workspace-view";
 import { qrPayload, unwrapContactQr } from "./qr";
+test("workspace links restore all tabs and keep contact review after sign-in", () => {
+  for (const view of workspaceViews) assert.equal(workspaceView(`?view=${view}`), view);
+  assert.equal(workspaceView("?view=unknown"), "overview");
+  assert.equal(safeSignInReturn("/?view=contacts"), "/?view=contacts");
+  assert.equal(safeSignInReturn("/?view=contacts&next=https://example.com"), "/");
+});
 import { eventInviteToken, invitePath, safeSignInReturn } from "./event-invite";
 import { activeNetworkEvent, meetingContext, meetingEventName, contactFromPayload, contactIdentity, eventInputSchema, meetingInputSchema, saveContactSchema } from "./network";
 test("rejects unsafe URLs and malformed email", () => {
   assert.equal(profileSchema.safeParse({ ...demoProfile, website: "javascript:alert(1)" }).success, false);
   assert.equal(profileSchema.safeParse({ ...demoProfile, email: "not-an-email" }).success, false);
   assert.equal(profileSchema.safeParse(demoProfile).success, true);
+});
+test("accepts bare website and social links in profile and saved contact forms", () => {
+  const profile = profileSchema.parse({
+    ...demoProfile,
+    website: " warmmap.com ",
+    linkedin: "linkedin.com/in/alex",
+    instagram: "http://instagram.com/alex",
+  });
+  assert.equal(profile.website, "https://warmmap.com");
+  assert.equal(profile.linkedin, "https://linkedin.com/in/alex");
+  assert.equal(profile.instagram, "http://instagram.com/alex");
+  const contact = saveContactSchema.parse({
+    details: { ...profile, website: "www.warmmap.com/about?from=card#team" },
+    meeting: { eventId: "", metOn: "2026-12-15", notes: "" },
+  });
+  assert.equal(contact.details.website, "https://www.warmmap.com/about?from=card#team");
+  for (const website of ["just a name", "/about", "ftp://warmmap.com", "example.com@other.example", "https://user:pass@warmmap.com"]) {
+    assert.equal(profileSchema.safeParse({ ...demoProfile, website }).success, false, website);
+  }
 });
 test("escapes vCard newlines, delimiters, and backslashes", () => {
   const result = toVCard({ ...demoProfile, name: "Alex;Morgan, Jr.", bio: "Hello\r\nTEL:evil\\test" });

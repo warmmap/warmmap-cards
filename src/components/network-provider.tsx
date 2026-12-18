@@ -1,31 +1,63 @@
 "use client";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { activeNetworkEvent, matchesContact, meetingContext, type NetworkData, type NetworkEvent, type SaveContactInput, type SaveReceipt, type Meeting } from "@/lib/network";
 import { fillContactDetails, type NetworkEdit } from "@/lib/network-edit";
 
 type NetworkContext = NetworkData & { activeEvent: NetworkEvent | null; joinEvent: (eventId: string) => Promise<void>; demo: boolean; loading: boolean; error: string; refresh: () => Promise<void>; saveContact: (input: SaveContactInput) => Promise<SaveReceipt>; createEvent: (input: Omit<NetworkEvent, "id" | "createdAt">) => Promise<NetworkEvent>; editMeeting: (contactId: string, meetingId: string, input: Omit<Meeting, "id" | "createdAt">) => Promise<void>; editNetwork: (input: NetworkEdit) => Promise<void> };
 const Context = createContext<NetworkContext | null>(null);
 export function useNetwork() { const value = useContext(Context); if (!value) throw new Error("Missing network provider"); return value; }
-async function api(path: string, body?: unknown, method = "POST") { const response = await fetch(path, body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { cache: "no-store" }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again."); return data; }
+async function api(path: string, body?: unknown, method = "POST", signal?: AbortSignal) { const response = await fetch(path, body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : { cache: "no-store", signal }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again."); return data; }
 export function NetworkProvider({ signedIn, children }: { signedIn: boolean; children: React.ReactNode }) {
   const [data, setData] = useState<NetworkData>({ contacts: [], events: [], activeEventId: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const demo = !signedIn;
-  async function refresh() {
-    setLoading(true); setError("");
+  const pendingRead = useRef<AbortController | null>(null);
+  const refresh = useCallback(async (background = false) => {
+    pendingRead.current?.abort();
+    const request = new AbortController();
+    pendingRead.current = request;
+    if (!background) { setLoading(true); setError(""); }
     try {
-      if (demo) { const raw = localStorage.getItem("warmmap-demo-network"); const saved = raw ? JSON.parse(raw) : { contacts: [], events: [] }; if (!Array.isArray(saved.contacts) || !Array.isArray(saved.events)) throw new Error("Invalid saved demo data"); setData({ ...saved, activeEventId: saved.events.some((event: NetworkEvent) => event.id === saved.activeEventId) ? saved.activeEventId : "" }); }
-      else setData(await api("/api/network"));
-    } catch (err) { setError(err instanceof Error ? err.message : "Couldn’t load contacts."); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { void refresh(); }, [signedIn]); // Account changes always reload from its own storage.
+      let next: NetworkData;
+      if (demo) {
+        const raw = localStorage.getItem("warmmap-demo-network");
+        const saved = raw ? JSON.parse(raw) : { contacts: [], events: [], activeEventId: "" };
+        if (!Array.isArray(saved.contacts) || !Array.isArray(saved.events)) throw new Error("Invalid saved demo data");
+        next = { ...saved, activeEventId: activeNetworkEvent(saved)?.id ?? "" };
+      } else {
+        next = await api("/api/network", undefined, "GET", request.signal);
+      }
+      if (!request.signal.aborted) { setData(next); setError(""); }
+    } catch (err) {
+      if (!request.signal.aborted) setError(err instanceof Error ? err.message : "Couldn’t load contacts.");
+    } finally {
+      if (!request.signal.aborted) { pendingRead.current = null; setLoading(false); }
+    }
+  }, [demo]);
+  useEffect(() => {
+    void refresh();
+    function resume() { if (!pendingRead.current) void refresh(true); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) resume(); }
+    function syncDemo(event: StorageEvent) {
+      if (demo && (event.key === "warmmap-demo-network" || event.key === null)) resume();
+    }
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", restored);
+    window.addEventListener("storage", syncDemo);
+    return () => {
+      pendingRead.current?.abort();
+      pendingRead.current = null;
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", restored);
+      window.removeEventListener("storage", syncDemo);
+    };
+  }, [demo, refresh]);
   function persist(next: NetworkData) { localStorage.setItem("warmmap-demo-network", JSON.stringify(next)); setData(next); }
   async function joinEvent(eventId: string) {
     if (eventId && !data.events.some(event => event.id === eventId && !event.archived)) throw new Error("Choose an active event from your workspace.");
     if (demo) persist({ ...data, activeEventId: eventId });
-    else { await api("/api/network/active-event", { eventId }, "PUT"); setData(current => ({ ...current, activeEventId: eventId })); }
+    else { await api("/api/network/active-event", { eventId }, "PUT"); await refresh(); }
   }
   async function saveContact(input: SaveContactInput) {
     if (!demo) { const receipt: SaveReceipt = await api("/api/network/contacts", input); await refresh(); return receipt; }
@@ -39,8 +71,8 @@ export function NetworkProvider({ signedIn, children }: { signedIn: boolean; chi
   }
   async function createEvent(input: Omit<NetworkEvent, "id" | "createdAt">) {
     const event: NetworkEvent = demo ? { ...input, id: crypto.randomUUID(), createdAt: new Date().toISOString() } : (await api("/api/network/events", input)).event;
-    const next = { ...data, events: [event, ...data.events] };
-    if (demo) persist(next); else setData(next);
+    if (demo) persist({ ...data, events: [event, ...data.events] });
+    else await refresh();
     return event;
   }
   async function editMeeting(contactId: string, meetingId: string, input: Omit<Meeting, "id" | "createdAt">) {
@@ -96,5 +128,5 @@ export function NetworkProvider({ signedIn, children }: { signedIn: boolean; chi
     });
     persist(next);
   }
-  return <Context.Provider value={{ ...data, activeEvent: activeNetworkEvent(data), joinEvent, demo, loading, error, refresh, saveContact, createEvent, editMeeting, editNetwork }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ ...data, activeEvent: activeNetworkEvent(data), joinEvent, demo, loading, error, refresh: () => refresh(), saveContact, createEvent, editMeeting, editNetwork }}>{children}</Context.Provider>;
 }

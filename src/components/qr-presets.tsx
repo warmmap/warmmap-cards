@@ -25,6 +25,18 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
   const [confirmRemove, setConfirmRemove] = useState(false);
 
   useEffect(() => {
+    if (demo || busy || draft || confirmRemove) return;
+    function refresh() { setRetry(value => value + 1); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    window.addEventListener("focus", refresh);
+    window.addEventListener("pageshow", restored);
+    return () => {
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("pageshow", restored);
+    };
+  }, [demo, busy, draft, confirmRemove]);
+
+  useEffect(() => {
     if (demo) return;
     const controller = new AbortController();
     setLoading(true);
@@ -207,7 +219,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
             {!filtered.length && <p className="text-sm text-stone-600">No presets for this event.</p>}
           </div>
           {selected && (
-            <PresetShare key={selected.id} preset={selected} busy={busy} confirmRemove={confirmRemove}
+            <PresetShare key={selected.id} preset={selected} busy={busy || loading} confirmRemove={confirmRemove}
               onEdit={() => startDraft(selected, true)} onDuplicate={() => startDraft(selected)} onAskRemove={setConfirmRemove}
               onRemove={() => void setEnabled(selected, false)} onRestore={() => void setEnabled(selected, true)} />
           )}

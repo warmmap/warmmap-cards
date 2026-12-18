@@ -1,6 +1,30 @@
 import { z } from "zod";
 
-const safeUrl = z.string().trim().max(300).refine(value => !value || (() => { try { return ["https:", "http:"].includes(new URL(value).protocol); } catch { return false; } })(), "Use a complete http:// or https:// URL");
+export function normalizeWebLink(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return "";
+  if (/[\s\\]/.test(value)) return null;
+
+  const hasProtocol = /^https?:\/\//i.test(value);
+  const bareDomain = /^[^:/?#@]+\.[^:/?#@]+(?::\d+)?(?:[/?#]|$)/u.test(value);
+  if (!hasProtocol && !bareDomain) return null;
+  const candidate = hasProtocol ? value : `https://${value}`;
+  if (candidate.length > 300) return null;
+
+  try {
+    const url = new URL(candidate);
+    return url.hostname && !url.username && !url.password ? candidate : null;
+  } catch {
+    return null;
+  }
+}
+
+const safeUrl = z.string().transform((value, ctx) => {
+  const link = normalizeWebLink(value);
+  if (link !== null) return link;
+  ctx.addIssue({ code: "custom", message: "Enter a website address like warmmap.com or https://warmmap.com." });
+  return z.NEVER;
+});
 const cardImage = z.string().max(130_000).regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+=*$/, "Choose a valid card image");
 export const customFieldsSchema = z.array(z.object({
   label: z.string().trim().min(1).max(40),
