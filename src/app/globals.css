@@ -3,10 +3,10 @@
 @import "./warmmap-theme.css" layer(components);
 
 @theme inline {
-  --color-background: #f8f7f4;
+  --color-background: #f8f7fa;
   --color-foreground: #242424;
-  --color-primary: #ea580c;
-  --color-primary-hover: #c2410c;
+  --color-primary: #623c9e;
+  --color-primary-hover: #512d8b;
   --color-surface: #ffffff;
   --color-muted: #737373;
   --color-border: #e7e5e4;
@@ -14,15 +14,15 @@
 }
 
 :root {
-  --bg: #f8f7f4;
+  --bg: #f8f7fa;
   --text: #242424;
   --muted: #737373;
   --border: #e7e5e4;
-  --orange: #ea580c;
-  --orange-dark: #c2410c;
+  --orange: #623c9e;
+  --orange-dark: #512d8b;
   --green: #204d3a;
   --font: var(--font-geist-sans), system-ui, sans-serif;
   color-scheme: light;
 }
 
-::selection { background: #fed7aa; color: #7c2d12; }
+::selection { background: #e9ddfb; color: #432269; }

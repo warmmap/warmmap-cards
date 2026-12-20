@@ -1,7 +1,10 @@
 import Link from "next/link";
+import Image from "next/image";
 
 export function BrandMark({ small = false }: { small?: boolean }) {
-  return <span aria-hidden="true" className={`inline-grid shrink-0 place-items-center rounded-xl bg-orange-600 font-bold tracking-[-0.06em] text-white ${small ? "size-7 text-sm" : "size-10 text-xl"}`}>W</span>;
+  const size = small ? 28 : 44;
+  return <Image src="/warmmap-cards-mark.png" alt="" width={size} height={size} unoptimized
+    className={`brand-mark shrink-0 object-contain ${small ? "size-7" : "size-11"}`} />;
 }
 
 export function WarmmapBrand({ workspace = false }: { workspace?: boolean }) {

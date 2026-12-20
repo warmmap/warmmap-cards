@@ -1,11 +1,11 @@
 /* Shared WarmMap visual language: Geist, stone surfaces, rounded W mark. */
 body { @apply bg-background font-sans text-foreground; }
 h1, h2, h3 { @apply font-sans; }
-.primary { @apply rounded-xl border-orange-600 bg-orange-600 px-4 py-3 text-sm font-semibold text-white shadow-none; }
-.primary:hover { @apply border-orange-700 bg-orange-700; }
+.primary { @apply rounded-xl border-primary bg-primary px-4 py-3 text-sm font-semibold text-white shadow-none; }
+.primary:hover { @apply border-primary-hover bg-primary-hover; }
 .outline { @apply rounded-xl border-stone-200 bg-white text-sm font-medium text-stone-700; }
 .outline:hover { @apply bg-stone-50; }
-.text-button { @apply text-xs font-medium text-orange-700; }
+.text-button { @apply text-xs font-medium text-violet-700; }
 .icon-button { @apply rounded-xl text-stone-500; }
 .panel { @apply rounded-2xl border-stone-200 bg-white shadow-none; }
 .sidebar { @apply border-stone-200 px-5 pt-6; }
@@ -17,17 +17,17 @@ h1, h2, h3 { @apply font-sans; }
 .sidebar nav { @apply gap-1; }
 .sidebar nav button { @apply rounded-xl px-3 py-3 text-[13px] font-medium text-stone-600; }
 .sidebar nav button:hover { @apply bg-stone-50 text-stone-900; }
-.sidebar nav button.active { @apply bg-orange-50 font-semibold text-orange-700; }
-.sidebar-note { @apply mt-8 rounded-2xl border-orange-100 bg-orange-50 px-5 py-5; }
+.sidebar nav button.active { @apply bg-violet-50 font-semibold text-violet-700; }
+.sidebar-note { @apply mt-8 rounded-2xl border-violet-100 bg-violet-50 px-5 py-5; }
 .sidebar-note h3 { @apply text-lg font-semibold leading-snug tracking-tight text-stone-900; }
 .sidebar-note p { @apply text-xs leading-relaxed text-stone-600; }
-.sidebar-note button { @apply text-xs font-semibold text-orange-700; }
-.sidebar-note .note-icon { @apply mb-3 text-orange-600; }
+.sidebar-note button { @apply text-xs font-semibold text-violet-700; }
+.sidebar-note .note-icon { @apply mb-3 text-violet-600; }
 .note-circle { display: none; }
 .sidebar-bottom > button { @apply text-xs font-medium text-stone-500; }
 .account { @apply border-stone-200 text-xs text-stone-800; }
 .account small { @apply text-[10px] text-stone-500; }
-.mini-avatar { @apply bg-orange-50 text-orange-800; }
+.mini-avatar { @apply bg-violet-50 text-violet-800; }
 .topbar { @apply border-stone-200 bg-white; }
 .breadcrumb { @apply text-xs text-stone-500; }
 .breadcrumb strong { @apply font-medium text-stone-800; }
@@ -40,19 +40,19 @@ h1, h2, h3 { @apply font-sans; }
 .page-heading h1 > span { @apply font-sans not-italic text-stone-900; }
 .page-subtitle { @apply max-w-2xl text-sm leading-relaxed text-stone-600; }
 .heading-button { @apply text-xs; }
-.demo-banner { @apply rounded-xl border-orange-100 bg-orange-50 text-xs text-orange-900; }
+.demo-banner { @apply rounded-xl border-violet-100 bg-violet-50 text-xs text-violet-900; }
 .stat { @apply rounded-2xl border-stone-200 px-5 py-5; }
 .stat-label { @apply text-[9px] font-medium tracking-wider text-stone-500; }
 .stat-value { @apply font-semibold tracking-tight text-stone-900; }
 .stat-value small, .stat-caption { @apply text-stone-500; }
 .stat p { @apply text-[10px] text-stone-500; }
-.stat .text-button { @apply text-[10px] text-orange-700; }
+.stat .text-button { @apply text-[10px] text-violet-700; }
 .stat-pill { @apply rounded-md bg-stone-100 text-stone-600; }
-.peach { @apply bg-orange-50 text-orange-600; }
+.peach { @apply bg-violet-50 text-violet-600; }
 .green { @apply bg-emerald-50 text-emerald-700; }
 .sand { @apply bg-stone-100 text-stone-500; }
 .progress { @apply bg-stone-100; }
-.progress > span { @apply bg-orange-500; }
+.progress > span { @apply bg-violet-500; }
 .panel-heading { @apply px-6 py-6; }
 .panel-heading h2 { @apply text-xl font-semibold tracking-tight text-stone-900; }
 .preview-tag { @apply rounded-md border-stone-200 bg-stone-50 text-[8px] text-stone-500; }
@@ -61,19 +61,19 @@ h1, h2, h3 { @apply font-sans; }
 .stage-dots { @apply opacity-20; }
 .preview-annotation { display: none; }
 .panel-bottom > span { @apply text-[10px] text-stone-500; }
-.panel-bottom button { @apply text-[11px] font-medium text-orange-700; }
+.panel-bottom button { @apply text-[11px] font-medium text-violet-700; }
 .section-title h2 { @apply text-base font-semibold tracking-tight text-stone-900; }
-.small-icon { @apply text-orange-600; }
+.small-icon { @apply text-violet-600; }
 .qr-panel > p { @apply text-xs leading-relaxed text-stone-500; }
 .qr-panel > .scan-caption { @apply text-[8px] font-medium tracking-wider text-stone-500; }
 .qr-panel > .qr-explanation { @apply text-[10px] leading-relaxed; }
-.qr-panel > .text-button { @apply text-[11px] font-medium text-orange-700; }
-.qr-corner { @apply border-orange-300; }
-.connection-note { @apply rounded-2xl border-stone-200 bg-[#f0f3ed]; }
+.qr-panel > .text-button { @apply text-[11px] font-medium text-violet-700; }
+.qr-corner { @apply border-violet-300; }
+.connection-note { @apply rounded-2xl border-stone-200 bg-violet-50; }
 .connection-note .eyebrow { @apply text-[8px] text-stone-500; }
-.connection-note h3 { @apply text-2xl font-semibold leading-snug tracking-tight text-[#204d3a]; }
+.connection-note h3 { @apply text-2xl font-semibold leading-snug tracking-tight text-violet-800; }
 .connection-note p { @apply text-xs leading-relaxed text-stone-600; }
-.connection-note button { @apply text-xs font-semibold text-[#204d3a]; }
+.connection-note button { @apply text-xs font-semibold text-violet-800; }
 .note-spark, .note-doodle { display: none; }
 .how-label { @apply text-[9px] text-stone-500; }
 .how-label strong { @apply text-xs font-semibold text-stone-700; }
@@ -83,15 +83,15 @@ h1, h2, h3 { @apply font-sans; }
 .app-footer { @apply border-stone-200 text-[10px] text-stone-500; }
 .app-footer > span:last-child { @apply text-[10px]; }
 .app-footer strong { @apply font-semibold text-stone-700; }
-.app-footer a:hover { @apply text-orange-700; }
-.contact-card { --cover: #204d3a; --cover-ink: #fff; --avatar: #e5eedf; --accent: #204d3a; --button: #204d3a; @apply rounded-2xl border-stone-200; }
+.app-footer a:hover { @apply text-violet-700; }
+.contact-card { --cover: #623c9e; --cover-ink: #fff; --avatar: #ede3fa; --accent: #623c9e; --button: #623c9e; @apply rounded-2xl border-stone-200; }
 .theme-terracotta { --cover: #c2410c; --avatar: #ffedd5; --accent: #c2410c; --button: #c2410c; }
 .theme-sage { --cover: #204d3a; --avatar: #e5eedf; --accent: #204d3a; --button: #204d3a; }
 .theme-midnight { --cover: #292524; --avatar: #e7e5e4; --accent: #44403c; --button: #292524; }
 .card-cover { @apply h-32; }
 .cover-word { @apply left-6 top-16 font-sans text-[27px] font-semibold not-italic leading-tight tracking-[-0.05em] text-white; }
 .cover-brand { @apply top-4 left-5 right-auto inline-flex items-center gap-2 text-[10px] font-medium tracking-tight text-white; }
-.cover-brand > span:first-child { @apply size-5 rounded-md bg-white/20 text-[10px]; }
+.cover-brand > .brand-mark { @apply size-6; }
 .profile-avatar { @apply font-sans text-xl font-semibold text-stone-800; }
 .card-tag { @apply text-[7px] font-medium text-stone-500; }
 .card-body h2 { @apply text-2xl font-semibold tracking-tight text-stone-900; }
@@ -107,6 +107,7 @@ h1, h2, h3 { @apply font-sans; }
 .card-socials > span { @apply text-[9px]; }
 .save-contact { @apply rounded-xl text-xs font-semibold; }
 .card-footer { @apply text-[8px] text-stone-400; }
+.swatch-violet { background: #623c9e; }
 .swatch-terracotta { @apply bg-orange-700; }
 .swatch-sage { @apply bg-[#204d3a]; }
 .swatch-midnight { @apply bg-stone-800; }
@@ -124,7 +125,7 @@ h1, h2, h3 { @apply font-sans; }
 .contact-search input { @apply text-xs text-stone-800; }
 .saved-person-heading > span:last-child { @apply font-semibold text-stone-900; }
 .saved-person-heading small, .person-notes, .person-met, .history-bio, .meeting-entry > p { @apply text-xs leading-relaxed text-stone-600; }
-.person-open { @apply border-stone-200 text-xs text-orange-700; }
+.person-open { @apply border-stone-200 text-xs text-violet-700; }
 .network-empty p { @apply text-sm text-stone-600; }
 .network-empty h3 { @apply text-2xl font-semibold tracking-tight text-stone-900; }
 .event-card > h3, .history-heading h2 { @apply font-semibold tracking-tight; }
@@ -153,7 +154,7 @@ h1, h2, h3 { @apply font-sans; }
 @media (max-width: 1020px) {
   .sidebar { @apply px-3; }
   .warmmap-brand { @apply gap-2; }
-  .sidebar > .warmmap-brand > span:first-child { @apply size-9; }
+  .sidebar > .warmmap-brand > .brand-mark { @apply size-9; }
   .sidebar > .warmmap-brand .text-lg { @apply text-base; }
   .page-heading h1 { @apply text-[32px]; }
   .stat-label { @apply text-[8px]; }
@@ -191,3 +192,7 @@ h1, h2, h3 { @apply font-sans; }
 .card-compact .card-cover { height: 72px; }
 .card-compact .cover-word, .card-compact .cover-orbit { display: none; }
 .card-compact .card-tag { position: static; display: block; margin-top: 6px; }
+
+@media (max-width: 540px) {
+  .topbar-right .personal-badge { display: none; }
+}

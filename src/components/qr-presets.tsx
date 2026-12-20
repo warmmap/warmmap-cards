@@ -8,7 +8,7 @@ import { hasShareField, presetPath, presetSnapshot, shareFieldLabels, shareField
 import { ContactCard } from "./contact-card";
 import { useNetwork } from "./network-provider";
 
-const themes = { terracotta: "Terracotta", sage: "Sage", midnight: "Midnight" } as const;
+const themes = { violet: "Cards purple", terracotta: "Terracotta", sage: "Sage", midnight: "Midnight" } as const;
 const inputClass = "rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900";
 
 export function QrPresets({ profile }: { profile: StoredProfile }) {
@@ -207,7 +207,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
             </label>
             {filtered.map(preset => (
               <button key={preset.id} type="button" aria-pressed={preset.id === selected?.id} disabled={busy}
-                className="grid gap-1 rounded-xl border border-stone-200 px-3 py-2 text-left text-sm aria-pressed:border-orange-400 aria-pressed:bg-orange-50"
+                className="grid gap-1 rounded-xl border border-stone-200 px-3 py-2 text-left text-sm aria-pressed:border-violet-400 aria-pressed:bg-violet-50"
                 onClick={() => { setSelectedId(preset.id); setConfirmRemove(false); setError(""); }}>
                 <strong className="break-words">{preset.name}</strong>
                 <span className="break-words text-xs text-stone-600">
@@ -285,7 +285,7 @@ function PresetShare({ preset, busy, confirmRemove, onEdit, onDuplicate, onAskRe
           : <button className="text-button" disabled={busy} onClick={() => onAskRemove(!confirmRemove)}>{confirmRemove ? "Cancel disable" : "Disable QR"}</button>}
       </div>
       {confirmRemove && (
-        <div className="mt-3 grid justify-items-start gap-2 rounded-lg bg-orange-50 p-3">
+        <div className="mt-3 grid justify-items-start gap-2 rounded-lg bg-violet-50 p-3">
           <p className="text-xs text-stone-700">The QR and link will stop opening this card. Contacts people already saved stay in their accounts.</p>
           <button className="primary" disabled={busy} onClick={onRemove}>{busy ? "Disabling…" : "Disable this QR"}</button>
         </div>

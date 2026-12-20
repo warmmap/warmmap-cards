@@ -2,6 +2,7 @@ import Link from "next/link";
 import { CalendarDays, ContactRound, QrCode } from "lucide-react";
 import { demoProfile } from "@/lib/contact";
 import { homeDescription, siteName, siteSettings } from "@/lib/seo";
+import WarmMapApps from "./WarmMapApps";
 import { WarmmapBrand } from "./brand";
 import { ContactCard } from "./contact-card";
 
@@ -29,6 +30,7 @@ export function PublicHome() {
           <WarmmapBrand />
           <nav aria-label="Main navigation" className="flex items-center gap-3">
             <a className="text-button hidden sm:inline-flex" href="#features">Features</a>
+            <WarmMapApps />
             <Link className="outline button" href="/signin">Sign in</Link>
           </nav>
         </div>
@@ -42,7 +44,7 @@ export function PublicHome() {
             <Link className="outline button" href="/demo">Try the demo</Link>
           </div>
         </div>
-        <div className="grid min-w-0 justify-items-center gap-3 rounded-3xl border border-orange-100 bg-orange-50 px-4 py-7 [&>article]:max-w-full">
+        <div className="grid min-w-0 justify-items-center gap-3 rounded-3xl border border-violet-100 bg-violet-50 px-4 py-7 [&>article]:max-w-full">
           <p className="text-sm font-medium text-stone-600">Example card</p>
           <ContactCard profile={demoProfile} />
         </div>
@@ -53,7 +55,7 @@ export function PublicHome() {
           <div className="mt-6 grid gap-6 md:grid-cols-3">
             {features.map(({ icon: Icon, title, description }) => (
               <article key={title} className="rounded-2xl border border-stone-200 p-5">
-                <Icon className="text-orange-700" size={23} aria-hidden="true" />
+                <Icon className="text-violet-700" size={23} aria-hidden="true" />
                 <h3 className="mt-4 text-base font-semibold">{title}</h3>
                 <p className="mt-2 text-sm leading-6 text-stone-600">{description}</p>
               </article>

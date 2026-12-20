@@ -43,7 +43,7 @@ export const profileSchema = z.object({
   bio: z.string().trim().max(400), email: z.union([z.email(), z.literal("")]),
   phone: z.string().trim().max(30).regex(/^[+\d\s().-]*$/, "Enter a valid phone number"),
   location: z.string().trim().max(100), website: safeUrl, linkedin: safeUrl, instagram: safeUrl,
-  theme: z.enum(["terracotta", "sage", "midnight"]), published: z.boolean(),
+  theme: z.enum(["violet", "terracotta", "sage", "midnight"]), published: z.boolean(),
   searchVisible: z.boolean().optional(),
   photo: z.union([cardImage, z.literal("")]).optional(),
   logo: z.union([cardImage, z.literal("")]).optional(),
@@ -53,8 +53,8 @@ export const profileSchema = z.object({
 });
 export type Profile = z.infer<typeof profileSchema>;
 export type StoredProfile = Profile & { slug: string; publicAlias?: string; unlistedId?: string };
-export const emptyProfile: Profile = { name: "", title: "", company: "", bio: "", email: "", phone: "", location: "", website: "", linkedin: "", instagram: "", theme: "terracotta", published: false };
-export const demoProfile: StoredProfile = { name: "Alex Morgan", title: "Product designer", company: "Studio North", bio: "Building thoughtful digital experiences. Always up for good design, big ideas, and a great cup of coffee.", email: "alex@example.com", phone: "+1 (415) 555-0123", location: "San Francisco, CA", website: "https://example.com", linkedin: "", instagram: "", theme: "terracotta", published: false, slug: "demo" };
+export const emptyProfile: Profile = { name: "", title: "", company: "", bio: "", email: "", phone: "", location: "", website: "", linkedin: "", instagram: "", theme: "violet", published: false };
+export const demoProfile: StoredProfile = { name: "Alex Morgan", title: "Product designer", company: "Studio North", bio: "Building thoughtful digital experiences. Always up for good design, big ideas, and a great cup of coffee.", email: "alex@example.com", phone: "+1 (415) 555-0123", location: "San Francisco, CA", website: "https://example.com", linkedin: "", instagram: "", theme: "violet", published: false, slug: "demo" };
 const escapeVCard = (value: string) => value.replace(/\\/g, "\\\\").replace(/\r\n|\r|\n/g, "\\n").replace(/;/g, "\\;").replace(/,/g, "\\,");
 export function toVCard(profile: Profile) {
   const fields = ["BEGIN:VCARD", "VERSION:3.0", `FN:${escapeVCard(profile.name)}`, `N:;${escapeVCard(profile.name)};;;`,
