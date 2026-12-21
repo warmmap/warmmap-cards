@@ -4,7 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import QRCode from "qrcode";
 import { ArrowDownToLine, Copy, ExternalLink, Plus } from "lucide-react";
 import type { StoredProfile } from "@/lib/contact";
-import { hasShareField, presetPath, presetSnapshot, shareFieldLabels, shareFields, type QrPreset, type QrPresetInput } from "@/lib/qr-preset";
+import { hasShareField, presetPath, presetSnapshot, qrPresetInput, shareFieldLabels, shareFields, type QrPreset, type QrPresetInput } from "@/lib/qr-preset";
+import { demoPresetsKey, readDemoPresets } from "@/lib/demo-cards";
 import { ContactCard } from "./contact-card";
 import { useNetwork } from "./network-provider";
 
@@ -37,7 +38,11 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
   }, [demo, busy, draft, confirmRemove]);
 
   useEffect(() => {
-    if (demo) return;
+    if (demo) {
+      try { setPresets(readDemoPresets()); setError(""); }
+      catch { setError("Couldn’t load demo presets from this browser."); }
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setError("");
@@ -76,6 +81,22 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
     setBusy(true);
     setError("");
     try {
+      if (demo) {
+        const parsed = qrPresetInput.safeParse(draft);
+        if (!parsed.success) throw new Error(parsed.error.issues[0]?.message);
+        const saved = {
+          ...parsed.data, ...presetSnapshot(profile, parsed.data, original),
+          id: original?.id ?? crypto.randomUUID(), disabled: original?.disabled,
+        };
+        const current = readDemoPresets();
+        const next = original ? current.map(item => item.id === saved.id ? saved : item) : [saved, ...current];
+        localStorage.setItem(demoPresetsKey, JSON.stringify(next));
+        setPresets(next);
+        setSelectedId(saved.id);
+        setFilter("all");
+        setDraft(null);
+        return;
+      }
       const response = await fetch(original ? `/api/qr-presets/${original.id}` : "/api/qr-presets", {
         method: original ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
@@ -99,6 +120,13 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
     setBusy(true);
     setError("");
     try {
+      if (demo) {
+        const next = readDemoPresets().map(item => item.id === preset.id ? { ...item, disabled: !enabled } : item);
+        localStorage.setItem(demoPresetsKey, JSON.stringify(next));
+        setPresets(next);
+        setConfirmRemove(false);
+        return;
+      }
       const response = await fetch(`/api/qr-presets/${preset.id}`, enabled
         ? { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ restore: true }) }
         : { method: "DELETE" });
@@ -119,12 +147,12 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
           <h2 className="text-xl font-semibold text-stone-950">QR presets</h2>
           <p className="mt-1 text-sm text-stone-600">Save a different set of contact details for each event or audience.</p>
         </div>
-        {!demo && profile.slug && !draft && (
+        {profile.slug && !draft && (
           <button className="primary" disabled={loading || busy} onClick={() => startDraft()}><Plus size={16} /> New QR preset</button>
         )}
       </div>
       {demo ? (
-        <a className="text-button mt-4 inline-flex" href="/signin">Sign in to save QR presets</a>
+        <p className="mt-3 text-sm text-stone-600">Demo preset links work in this browser. Sign in to share a card with other people.</p>
       ) : !profile.slug ? (
         <p className="mt-4 text-sm text-stone-600">Save your profile in My card to create a QR preset.</p>
       ) : null}
@@ -179,7 +207,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
               {original && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(draft.refresh)}
                 onChange={event => setDraft({ ...draft, refresh: event.target.checked })} />Refresh selected details and card styling from My card</label>}
               {original && <p className="text-xs text-stone-600">Saving changes updates the card opened by the existing QR and link.</p>}
-              <p className="text-xs text-stone-600">Anyone with the QR or link can see the previewed details. The preset name, audience, and event are private labels.</p>
+              <p className="text-xs text-stone-600">{demo ? "The preview shows the details this preset shares in the demo." : "Anyone with the QR or link can see the previewed details. The preset name, audience, and event are private labels."}</p>
               <div className="flex flex-wrap gap-2">
                 <button className="primary" type="submit">{busy ? "Saving…" : original ? "Save preset changes" : "Save preset and generate QR"}</button>
                 <button className="outline" type="button" onClick={() => { setDraft(null); setError(""); }}>Cancel</button>
@@ -193,7 +221,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
         </div>
       )}
       {loading && <p role="status" className="mt-4 text-sm text-stone-600">Loading your presets…</p>}
-      {!loading && !demo && profile.slug && !presets.length && !draft && !error && (
+      {!loading && profile.slug && !presets.length && !draft && !error && (
         <p className="mt-4 text-sm text-stone-600">Create your first preset to keep a reusable QR here.</p>
       )}
       {presets.length > 0 && !draft && (
@@ -219,7 +247,7 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
             {!filtered.length && <p className="text-sm text-stone-600">No presets for this event.</p>}
           </div>
           {selected && (
-            <PresetShare key={selected.id} preset={selected} busy={busy || loading} confirmRemove={confirmRemove}
+            <PresetShare key={selected.id} preset={selected} demo={demo} busy={busy || loading} confirmRemove={confirmRemove}
               onEdit={() => startDraft(selected, true)} onDuplicate={() => startDraft(selected)} onAskRemove={setConfirmRemove}
               onRemove={() => void setEnabled(selected, false)} onRestore={() => void setEnabled(selected, true)} />
           )}
@@ -229,8 +257,9 @@ export function QrPresets({ profile }: { profile: StoredProfile }) {
   );
 }
 
-function PresetShare({ preset, busy, confirmRemove, onEdit, onDuplicate, onAskRemove, onRemove, onRestore }: {
+function PresetShare({ preset, demo, busy, confirmRemove, onEdit, onDuplicate, onAskRemove, onRemove, onRestore }: {
   preset: QrPreset;
+  demo: boolean;
   busy: boolean;
   confirmRemove: boolean;
   onEdit: () => void;
@@ -242,7 +271,7 @@ function PresetShare({ preset, busy, confirmRemove, onEdit, onDuplicate, onAskRe
   const [qr, setQr] = useState("");
   const [link, setLink] = useState("");
   const [status, setStatus] = useState("");
-  const path = presetPath(preset.id);
+  const path = demo ? `/demo/card/${preset.id}` : presetPath(preset.id);
   useEffect(() => {
     let active = true;
     setQr("");

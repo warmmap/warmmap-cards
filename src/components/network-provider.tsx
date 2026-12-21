@@ -2,12 +2,13 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { activeNetworkEvent, matchesContact, meetingContext, type NetworkData, type NetworkEvent, type SaveContactInput, type SaveReceipt, type Meeting } from "@/lib/network";
 import { fillContactDetails, type NetworkEdit } from "@/lib/network-edit";
+import { sampleNetwork } from "@/lib/demo-cards";
 
 type NetworkContext = NetworkData & { activeEvent: NetworkEvent | null; joinEvent: (eventId: string) => Promise<void>; demo: boolean; loading: boolean; error: string; refresh: () => Promise<void>; saveContact: (input: SaveContactInput) => Promise<SaveReceipt>; createEvent: (input: Omit<NetworkEvent, "id" | "createdAt">) => Promise<NetworkEvent>; editMeeting: (contactId: string, meetingId: string, input: Omit<Meeting, "id" | "createdAt">) => Promise<void>; editNetwork: (input: NetworkEdit) => Promise<void> };
 const Context = createContext<NetworkContext | null>(null);
 export function useNetwork() { const value = useContext(Context); if (!value) throw new Error("Missing network provider"); return value; }
 async function api(path: string, body?: unknown, method = "POST", signal?: AbortSignal) { const response = await fetch(path, body ? { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal } : { cache: "no-store", signal }); const data = await response.json(); if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again."); return data; }
-export function NetworkProvider({ signedIn, children }: { signedIn: boolean; children: React.ReactNode }) {
+export function NetworkProvider({ signedIn, sampleWorkspace = false, children }: { signedIn: boolean; sampleWorkspace?: boolean; children: React.ReactNode }) {
   const [data, setData] = useState<NetworkData>({ contacts: [], events: [], activeEventId: "" });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -22,7 +23,7 @@ export function NetworkProvider({ signedIn, children }: { signedIn: boolean; chi
       let next: NetworkData;
       if (demo) {
         const raw = localStorage.getItem("warmmap-demo-network");
-        const saved = raw ? JSON.parse(raw) : { contacts: [], events: [], activeEventId: "" };
+        const saved = raw ? JSON.parse(raw) : sampleWorkspace ? sampleNetwork() : { contacts: [], events: [], activeEventId: "" };
         if (!Array.isArray(saved.contacts) || !Array.isArray(saved.events)) throw new Error("Invalid saved demo data");
         next = { ...saved, activeEventId: activeNetworkEvent(saved)?.id ?? "" };
       } else {
@@ -34,7 +35,7 @@ export function NetworkProvider({ signedIn, children }: { signedIn: boolean; chi
     } finally {
       if (!request.signal.aborted) { pendingRead.current = null; setLoading(false); }
     }
-  }, [demo]);
+  }, [demo, sampleWorkspace]);
   useEffect(() => {
     void refresh();
     function resume() { if (!pendingRead.current) void refresh(true); }

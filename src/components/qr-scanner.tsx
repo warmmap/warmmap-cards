@@ -7,6 +7,8 @@ import { useNetwork } from "./network-provider";
 import { eventInviteToken } from "@/lib/event-invite";
 import { unwrapContactQr } from "@/lib/qr";
 import { EventJoin } from "./event-join";
+import { sampleScanProfile } from "@/lib/demo-cards";
+import { toVCard } from "@/lib/contact";
 
 export function QrScanner({ resumePending = false }: { resumePending?: boolean }) {
   const [open, setOpen] = useState(false);
@@ -30,6 +32,7 @@ function ScannerDialog({ onClose, initialPayload }: { onClose: () => void; initi
   const [payload, setPayload] = useState("");
   const [reviewPending, setReviewPending] = useState(Boolean(initialPayload));
   const { activeEvent, demo } = useNetwork();
+  const [demoLink, setDemoLink] = useState(false);
   const [inviteToken, setInviteToken] = useState<string | null>(null);
 
   function stopCamera() {
@@ -49,7 +52,12 @@ function ScannerDialog({ onClose, initialPayload }: { onClose: () => void; initi
 
   function accept(data: string) {
     stopCamera(); setCamera(false); setBusy(false);
-    try { data = unwrapContactQr(data, window.location.origin); const parsed = parseQrPayload(data); setInviteToken(parsed.type === "url" ? eventInviteToken(parsed.url, window.location.origin) : null); setResult(parsed); setPayload(data); setError(""); } catch (err) { setError((err as Error).message); }
+    try {
+      const url = /^https?:/i.test(data.trim()) ? new URL(data) : null;
+      const isDemoLink = Boolean(url && url.origin === window.location.origin && /^\/demo\/(?:collect$|(?:card|event)\/[a-f0-9-]{36}$)/i.test(url.pathname));
+      setDemoLink(isDemoLink);
+      if (!isDemoLink) data = unwrapContactQr(data, window.location.origin);
+      const parsed = parseQrPayload(data); setInviteToken(parsed.type === "url" ? eventInviteToken(parsed.url, window.location.origin) : null); setResult(parsed); setPayload(data); setError(""); } catch (err) { setError((err as Error).message); }
   }
 
   async function startCamera() {
@@ -134,7 +142,8 @@ function ScannerDialog({ onClose, initialPayload }: { onClose: () => void; initi
     {error && <p className="scanner-error" role="alert">{error}</p>}
     {result && !inviteToken && <div className="scan-result" role="status"><span className="eyebrow">{result.type === "vcard" ? "CONTACT FOUND" : "LINK FOUND"}</span><h3>{result.type === "vcard" ? result.name : new URL(result.url).hostname}</h3>{result.type === "url" ? <><p className="scanned-url">{result.url}</p><a className="primary button" href={result.url} target="_blank" rel="noopener noreferrer">Open profile / link<ExternalLink size={15} /></a></> : <p>This contact will be saved inside WarmMap Cards with your meeting context and private notes.</p>}</div>}
     <div className="scanner-actions"><button className="primary" disabled={busy} onClick={camera ? () => { stopCamera(); setCamera(false); } : startCamera}><Camera size={16} />{camera ? "Stop camera" : result ? "Scan another" : "Start camera"}</button><button className="outline" disabled={busy} onClick={() => input.current?.click()}><Upload size={16} />Upload QR image</button><input ref={input} className="scanner-file" type="file" accept="image/png,image/jpeg,image/webp" aria-label="Choose a QR code image" onChange={event => { const file = event.target.files?.[0]; event.target.value = ""; void scanImage(file); }} /></div>
-    {result && (inviteToken ? <EventJoin key={inviteToken} token={inviteToken} signedIn={!demo} /> : <SaveConnection key={payload} payload={payload} autoSaveScan={!reviewPending} />)}
+    {demo && !result && <button type="button" className="text-button mt-3" disabled={busy} onClick={() => accept(toVCard(sampleScanProfile))}>Try a sample scan</button>}
+    {result && !demoLink && (inviteToken ? <EventJoin key={inviteToken} token={inviteToken} signedIn={!demo} /> : <SaveConnection key={payload} payload={payload} autoSaveScan={!reviewPending} />)}
     <p className="scanner-privacy">Images are decoded on your device. Saving to your account sends the contact details, event, and notes to your private workspace.</p>
   </dialog>;
 }

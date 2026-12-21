@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, Share2, X } from "lucide-react";
+import QRCode from "qrcode";
 import type { NetworkEvent } from "@/lib/network";
 import type { InviteSettings } from "@/lib/event-invite";
 import { useNetwork } from "./network-provider";
@@ -10,9 +11,39 @@ type Invitation = { token: string; joinUrl: string; expires: string; emails: str
 export function EventShare({ event }: { event: NetworkEvent }) {
   const { demo } = useNetwork();
   const [open, setOpen] = useState(false);
-  if (demo) return <span className="text-xs text-stone-500">Sign in to share an event.</span>;
   if (event.role === "member") return <span className="text-xs text-stone-500">Joined from an invitation</span>;
+  if (demo) return <DemoEventShare event={event} />;
   return <><button className="outline" onClick={() => setOpen(true)}><Share2 size={15} />Share event</button>{open && <EventShareDialog event={event} onClose={() => setOpen(false)} />}</>;
+}
+
+function DemoEventShare({ event }: { event: NetworkEvent }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [qr, setQr] = useState("");
+  const [failed, setFailed] = useState(false);
+  const path = `/demo/event/${event.id}`;
+
+  async function open() {
+    dialog.current?.showModal();
+    if (qr) return;
+    setFailed(false);
+    try { setQr(await QRCode.toDataURL(new URL(path, window.location.origin).href, { width: 480 })); }
+    catch { setFailed(true); }
+  }
+
+  return <>
+    <button type="button" className="outline" onClick={open}><Share2 size={15} /> Share demo event</button>
+    <dialog ref={dialog} className="scanner-dialog" aria-label="Demo event invitation">
+      <h2 className="pr-8">Share {event.name}</h2>
+      <p className="mt-3 text-sm text-stone-600">Open the invitation in this browser to try joining. Sign in to send real invitations.</p>
+      {qr && <img src={qr} alt="Demo event invitation QR code" className="mx-auto my-4 size-44 rounded-xl border border-stone-200" />}
+      {failed && <p role="alert" className="my-3 text-sm text-red-700">Couldn’t generate a QR code. You can still open the invitation.</p>}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <a href={path} className="primary button">Open invitation</a>
+        {qr && <a href={qr} download="warmmap-demo-event.png" className="outline button"><Download size={15} /> Download QR</a>}
+        <button type="button" className="outline" onClick={() => dialog.current?.close()}>Close</button>
+      </div>
+    </dialog>
+  </>;
 }
 
 function EventShareDialog({ event, onClose }: { event: NetworkEvent; onClose: () => void }) {
