@@ -32,6 +32,7 @@ export function PublicHome() {
           <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2 sm:gap-3">
             <a className="text-button hidden sm:inline-flex" href="#features">Features</a>
             <Link className="inline-flex min-h-10 items-center rounded-lg border border-violet-200 bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-700" href="/demo">Demo</Link>
+            <Link className="text-button" href="/blog">Blog</Link>
             <ThemeToggle />
             <WarmMapApps />
             <Link className="outline button" href="/signin">Sign in</Link>
