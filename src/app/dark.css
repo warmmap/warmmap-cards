@@ -1,0 +1,73 @@
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  min-height: 2.5rem;
+  padding: .4rem .7rem;
+  flex-shrink: 0;
+  border: 1px solid #e7e5e4;
+  border-radius: .6rem;
+  background: #fff;
+  color: #44403c;
+  font-size: .75rem;
+  font-weight: 600;
+}
+.theme-toggle:hover { background: #f5f3ff; }
+.theme-toggle:focus-visible { outline: 2px solid #6d28d9; outline-offset: 2px; }
+.theme-global { position: fixed; top: 1rem; right: 1rem; z-index: 70; }
+body:has(.topbar .theme-toggle, header .theme-toggle) > .theme-global { display: none; }
+
+html[data-theme="dark"] {
+  --bg: #11101a;
+  --paper: #211e2d;
+  --text: #f4f1f9;
+  --muted: #aaa3b8;
+  --border: #393447;
+  --orange: #b692f3;
+  --orange-dark: #c7a9fa;
+  --color-background: #11101a;
+  --color-foreground: #f4f1f9;
+  --color-surface: #211e2d;
+  --color-muted: #aaa3b8;
+  --color-border: #393447;
+  background: var(--bg);
+  color: var(--text);
+}
+html[data-theme="dark"] body { background: var(--bg); color: var(--text); }
+html[data-theme="dark"] ::selection { background: #614099; color: #fff; }
+
+/* Existing light Tailwind surfaces throughout the public and workspace pages. */
+html[data-theme="dark"] :is(.bg-white, .bg-stone-50, .bg-stone-100, .bg-violet-50, .bg-emerald-50) { background-color: #211e2d; }
+html[data-theme="dark"] :is(.border-stone-100, .border-stone-200, .border-violet-100, .border-violet-200) { border-color: #393447; }
+html[data-theme="dark"] :is(.text-stone-950, .text-stone-900, .text-stone-800, .text-stone-700, .text-violet-950, .text-violet-900, .text-violet-800) { color: #f4f1f9; }
+html[data-theme="dark"] :is(.text-stone-600, .text-stone-500, .text-stone-400) { color: #bdb5ca; }
+html[data-theme="dark"] :is(.text-violet-700, .text-violet-600, .text-emerald-700) { color: #c8a8fc; }
+html[data-theme="dark"] :is(.hover\:bg-violet-50:hover, .hover\:bg-violet-100:hover, .hover\:bg-stone-50:hover, .hover\:bg-stone-100:hover) { background-color: #312a43; }
+
+/* Older dashboard styles contain literal colors, so cover their shared surfaces. */
+html[data-theme="dark"] :is(.sidebar, .topbar, .panel, .stat, .contact-search, .public-network-save, .scanner-dialog, .outline, .google-signin, .theme-toggle, .contact-filters select, .meeting-fields select, .meeting-fields input, .meeting-fields textarea, .connection-details input, .form-fields input, .form-fields textarea) {
+  background: #211e2d;
+  border-color: #393447;
+  color: #f4f1f9;
+}
+html[data-theme="dark"] :is(.card-stage, .editor-preview, .scanner-view, .scan-result, .saved-connection, .publish-setting, .inline-event, .callback-url, .sidebar-note, .connection-note, .demo-banner) { background: #292438; border-color: #443956; color: #f4f1f9; }
+html[data-theme="dark"] :is(.outline:hover, .icon-button:hover, .sidebar nav button:hover, .saved-person:hover, .theme-toggle:hover) { background: #312a43; }
+html[data-theme="dark"] .sidebar nav button.active { background: #382a55; color: #e3d3fc; }
+html[data-theme="dark"] :is(.sidebar nav button, .breadcrumb, .breadcrumb strong, .account, .personal-badge, .page-subtitle, .eyebrow, .form-intro, .panel p, .event-card p, .saved-person small, .meeting-entry p, .public-foot) { color: #bdb5ca; }
+html[data-theme="dark"] :is(.page-heading h1, .page-heading h1 > span, .panel h2, .panel h3, .stat-value, .section-title h2, .saved-person-heading > span:last-child, .event-card h3) { color: #f4f1f9; }
+html[data-theme="dark"] :is(input, textarea, select) { color-scheme: dark; }
+html[data-theme="dark"] :is(input, textarea)::placeholder { color: #a69db4; }
+html[data-theme="dark"] .primary { background: #7650b7; border-color: #7650b7; color: #fff; }
+html[data-theme="dark"] .primary:hover { background: #8c63ce; border-color: #8c63ce; }
+html[data-theme="dark"] .theme-toggle { color: #eee6fa; }
+
+/* QR images and the contact card stay light so their printed appearance and scan contrast remain stable. */
+html[data-theme="dark"] :is(.contact-card, .qr-frame, .large-qr) { background: #fff; color: #242424; }
+html[data-theme="dark"] .contact-card :is(.text-stone-900, .text-stone-800, .text-stone-700) { color: #292524; }
+html[data-theme="dark"] .contact-card :is(.text-stone-600, .text-stone-500, .text-stone-400) { color: #78716c; }
+
+@media (max-width: 540px) {
+  .theme-toggle { min-width: 2.5rem; padding: .4rem; }
+  .theme-toggle span { display: none; }
+}

@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./legacy.css" layer(components);
 @import "./warmmap-theme.css" layer(components);
+@import "./dark.css";
 
 @theme inline {
   --color-background: #f8f7fa;
