@@ -15,6 +15,10 @@
 }
 .theme-toggle:hover { background: #f5f3ff; }
 .theme-toggle:focus-visible { outline: 2px solid #6d28d9; outline-offset: 2px; }
+.site-nav-link { display: inline-flex; align-items: center; min-height: 2.5rem; padding: .55rem .8rem; border-radius: .6rem; color: #57534e; font-size: .875rem; font-weight: 550; }
+.site-nav-link:hover { background: #f5f3ff; color: #5b21b6; }
+.site-signin { display: inline-flex; align-items: center; justify-content: center; min-height: 2.5rem; margin-left: .3rem; padding: .55rem 1rem; border-radius: .65rem; background: #623c9e; color: #fff; font-size: .875rem; font-weight: 650; }
+.site-signin:hover { background: #512d8b; }
 .theme-global { position: fixed; top: 1rem; right: 1rem; z-index: 70; }
 body:has(.topbar .theme-toggle, header .theme-toggle) > .theme-global { display: none; }
 
@@ -61,6 +65,14 @@ html[data-theme="dark"] :is(input, textarea)::placeholder { color: #a69db4; }
 html[data-theme="dark"] .primary { background: #7650b7; border-color: #7650b7; color: #fff; }
 html[data-theme="dark"] .primary:hover { background: #8c63ce; border-color: #8c63ce; }
 html[data-theme="dark"] .theme-toggle { color: #eee6fa; }
+html[data-theme="dark"] .site-nav-link { color: #d6cfdf; }
+html[data-theme="dark"] .site-nav-link:hover { background: #312a43; color: #fff; }
+html[data-theme="dark"] .site-signin { background: #8b62d1; color: #fff; }
+html[data-theme="dark"] .site-signin:hover { background: #a27bea; }
+html[data-theme="dark"] .site-nav .theme-toggle { border-color: transparent; background: transparent; }
+html[data-theme="dark"] .site-nav .theme-toggle:hover { background: #312a43; }
+html[data-theme="dark"] .site-nav button[popovertarget="warmmap-apps"] { border-color: transparent; background: transparent; color: #d6cfdf; }
+html[data-theme="dark"] .site-nav button[popovertarget="warmmap-apps"]:hover { background: #312a43; color: #fff; }
 
 /* QR images and the contact card stay light so their printed appearance and scan contrast remain stable. */
 html[data-theme="dark"] :is(.contact-card, .qr-frame, .large-qr) { background: #fff; color: #242424; }
@@ -68,6 +80,7 @@ html[data-theme="dark"] .contact-card :is(.text-stone-900, .text-stone-800, .tex
 html[data-theme="dark"] .contact-card :is(.text-stone-600, .text-stone-500, .text-stone-400) { color: #78716c; }
 
 @media (max-width: 540px) {
+  .site-nav .site-nav-link:first-child { display: none; }
   .theme-toggle { min-width: 2.5rem; padding: .4rem; }
   .theme-toggle span { display: none; }
 }

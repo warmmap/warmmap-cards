@@ -27,15 +27,15 @@ export function PublicHome() {
     <main className="min-h-screen bg-stone-50 text-stone-950">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
       <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <WarmmapBrand />
-          <nav aria-label="Main navigation" className="flex flex-wrap items-center gap-2 sm:gap-3">
-            <a className="text-button hidden sm:inline-flex" href="#features">Features</a>
-            <Link className="inline-flex min-h-10 items-center rounded-lg border border-violet-200 bg-violet-50 px-3 text-sm font-semibold text-violet-800 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-violet-700" href="/demo">Demo</Link>
-            <Link className="text-button" href="/blog">Blog</Link>
+          <nav aria-label="Main navigation" className="site-nav flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <a className="site-nav-link hidden sm:inline-flex" href="#features">Features</a>
+            <Link className="site-nav-link" href="/demo">Demo</Link>
+            <Link className="site-nav-link" href="/blog">Blog</Link>
             <ThemeToggle />
             <WarmMapApps />
-            <Link className="outline button" href="/signin">Sign in</Link>
+            <Link className="site-signin" href="/signin">Sign in</Link>
           </nav>
         </div>
       </header>
