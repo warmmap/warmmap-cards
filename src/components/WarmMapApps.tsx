@@ -4,6 +4,7 @@ const products = [
   { name: "Dine", href: "https://dine.warmmap.com/", description: "Restaurant ordering", icon: "/warmmap-dine-mark.png" },
   { name: "Sales", href: "https://sales.warmmap.com/", description: "Sales CRM", icon: "/warmmap-sales-mark.png" },
   { name: "Cards", href: "/", description: "Digital business cards", icon: "/warmmap-cards-mark.png" },
+  { name: "Todo", href: "https://todo.warmmap.com/", description: "Tasks and planning", icon: "" },
 ];
 
 export default function WarmMapApps() {
@@ -20,11 +21,11 @@ export default function WarmMapApps() {
           <h2 id="warmmap-apps-title" className="font-bold">WarmMap apps</h2>
           <button type="button" popoverTarget="warmmap-apps" popoverTargetAction="hide" className="rounded-md px-2 py-1 text-sm text-stone-600 hover:bg-stone-100 focus-visible:outline-2 focus-visible:outline-violet-700">Close</button>
         </div>
-        <ul className="mt-3 grid grid-cols-3 gap-1">
+        <ul className="mt-3 grid grid-cols-2 gap-1 sm:grid-cols-4">
           {products.map(({ name, href, description, icon }) => (
             <li key={name}>
               <a href={href} className="flex h-full flex-col items-center gap-2 rounded-xl px-1 py-3 text-center hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-violet-700">
-                <Image src={icon} alt="" width={56} height={56} unoptimized className="size-11 sm:size-14" />
+                {icon ? <Image src={icon} alt="" width={56} height={56} unoptimized className="size-11 sm:size-14" /> : <span aria-hidden="true" className="relative flex size-11 items-center justify-center rounded-xl bg-blue-700 text-3xl font-black tracking-tight text-white sm:size-14">W<span className="absolute bottom-0.5 right-0.5 flex size-4 items-center justify-center rounded-full border border-white bg-blue-950 text-[10px] sm:size-5">✓</span></span>}
                 <span className="text-sm font-semibold">{name}</span>
                 <span className="text-xs leading-snug text-stone-600">{description}</span>
               </a>
